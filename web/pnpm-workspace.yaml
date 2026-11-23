@@ -1,0 +1,8 @@
+packages:
+  - "."
+
+# esbuild incluye su binario en un paquete opcional por plataforma; su postinstall no
+# es necesario para construir. Sin esto, pnpm 12 convierte el aviso en error.
+strictDepBuilds: false
+onlyBuiltDependencies:
+  - esbuild
