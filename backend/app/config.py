@@ -1,0 +1,65 @@
+"""Configuración del servicio.
+
+Toda la configuración entra por aquí y se valida al arrancar. Ningún módulo de
+`core/` lee variables de entorno: recibe un `Settings` ya construido.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, computed_field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Env = Literal["dev", "test", "prod"]
+FixturesMode = Literal["off", "record", "replay"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    env: Env = "dev"
+    log_level: str = "INFO"
+    default_tenant: str = Field(default="demo", min_length=1)
+
+    database_url: str = "sqlite:///./data/app.db"
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_collection_prefix: str = "chunks"
+
+    # Roles independientes: se puede clasificar con un modelo y responder con otro.
+    answer_provider: str = "echo"
+    answer_model: str = "gemini-2.5-flash"
+    router_provider: str = "echo"
+    router_model: str = "gemini-2.5-flash-lite"
+    embeddings_provider: str = "gemini"
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dim: int = Field(default=768, gt=0)
+    scheduling_provider: str = "calendly_link"
+
+    gemini_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
+
+    calendly_url: str = "https://calendly.com/tu-restaurante/reserva"
+    booking_max_party_size: int = Field(default=8, ge=1, le=50)
+
+    cors_origins: str = "http://localhost:5173"
+    rate_limit_per_minute: int = Field(default=30, gt=0)
+    eval_fixtures: FixturesMode = "off"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_prod(self) -> bool:
+        return self.env == "prod"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
