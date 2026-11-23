@@ -1,0 +1,13 @@
+# Normaliza finales de línea en el índice para que CI (Linux) y desarrollo (Windows)
+# vean el mismo contenido.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
