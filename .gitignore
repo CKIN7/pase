@@ -1,0 +1,30 @@
+# Entorno
+.env
+.venv/
+.toolchain/
+.uv/
+data/
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+web/dist/
+widget/dist/
+*.tsbuildinfo
+
+# Editores
+.vscode/
+.idea/
+
+# Sistema
+Thumbs.db
+.DS_Store
