@@ -64,5 +64,6 @@
 ## Merge
 
 - [ ] CI verde.
-- [ ] Squash merge (o merge commit si es release).
+- [ ] Merge `--no-ff` para rama de fase (conserva historial) o squash para cambio
+      suelto.
 - [ ] Rama borrada tras el merge.

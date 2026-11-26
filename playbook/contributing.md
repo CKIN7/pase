@@ -10,9 +10,11 @@ Proceso para integrar cambios sin reescribir historia ni romper releases. Modelo
 - Módulos: `backend/` (Python), `web/` y `widget/` (Node), `packages/contract/`.
 - Runner: `uv run poe <tarea>` para backend; `pnpm -C <dir>` para front.
 - Validación local: `uv run poe lint && uv run poe test && pnpm -C web build && uv run poe eval`.
-- Ramas: `main`, `feat/*`, `fix/*`, `docs/*`, `chore/*`, `hotfix/*`.
+- Ramas: `main`, `feat/fase-N-<slug>`, `fix/*`, `docs/*`, `chore/*`, `hotfix/*`.
 - **No hay `develop`.** Se eliminó a propósito: con una persona manteniendo el repo,
   añade ceremonia sin aislar riesgo.
+- **Fase = rama con commits atómicos, merge `--no-ff` a `main`** (ver "Rama por fase",
+  más abajo).
 
 ---
 
@@ -28,15 +30,15 @@ Proceso para integrar cambios sin reescribir historia ni romper releases. Modelo
 
 | Rama | Nace de | Destino | Propósito |
 |---|---|---|---|
-| `main` | — | — | siempre desplegable; solo PRs |
-| `feat/<slug>` | `main` | `main` | funcionalidad |
-| `fix/<slug>` | `main` | `main` | corrección |
+| `main` | — | — | siempre desplegable; solo recibe merges de fase o PRs |
+| `feat/fase-N-<slug>` | `main` | `main` (merge `--no-ff`) | el trabajo de una fase completa, PR por pieza dentro |
+| `fix/<slug>` | `main` | `main` | corrección puntual |
 | `docs/<slug>` | `main` | `main` | documentación |
 | `chore/<slug>` | `main` | `main` | tooling, deps, CI |
 | `hotfix/<slug>` | tag en producción | `main` | corrección crítica |
 
 ```text
-feat/x ──●──●──► PR (squash) ──► main ──► tag vX.Y.Z
+feat/fase-N ──●──●──●──► merge --no-ff ──► main ──► tag vX.Y.Z
 ```
 
 - `main` protegida: PR obligatorio, checks verdes, sin push directo ni force-push.
@@ -67,10 +69,38 @@ Reglas:
 
 ## Flujo
 
+### Rama por fase (el flujo por defecto de este proyecto)
+
+Cada fase es una rama con commits atómicos; `main` solo recibe fases completas:
+
 1. `git switch main && git pull --ff-only`
-2. `git switch -c feat/nombre-corto`
-3. Implementar con commits atómicos.
-4. Validar:
+2. `git switch -c feat/fase-N-<slug>`
+3. Implementar la fase a golpe de **commit por pieza**: cada PR del plan se convierte
+   en uno o más commits Conventional en la rama. `main` no toca nada hasta el cierre.
+4. Validar en la rama (ver "Validación" más abajo).
+5. Cerrar la fase: **merge `--no-ff` a `main`** conservando todo el historial de la
+   rama. Nunca squash una rama de fase: la trazabilidad pieza a pieza es el objetivo.
+6. Avisar para el tag `v0.N.0` y borrar la rama tras el tag.
+
+```text
+*   Merge branch 'feat/fase-1-corpus-ingesta'
+|\
+| * eval: dataset dorado y runner de recall@5
+| * feat(api): /api/search de diagnóstico
+| * feat(providers): qdrant, gemini embeddings y caché
+| * feat(rag): retrieval híbrido bm25 + rrf + params
+| * feat(rag): chunking con breadcrumb y metadatos
+| * feat(corpus): 14 documentos es/en con frontmatter
+|/
+```
+
+### Cambios sueltos (fuera de fase)
+
+Para un fix, doc o chore pequeño, rama corta y squash merge (un tema, un commit).
+
+## Validación
+
+Antes de cerrar cualquier rama o merge:
 
 ```bash
 uv sync
@@ -79,22 +109,6 @@ uv run poe test            # unitarias + integración
 pnpm -C web build          # y pnpm -C web test si tocaste front
 uv run poe eval            # obligatorio si tocas corpus, prompt, modelo o retrieval
 ```
-
-5. Push y PR a `main`.
-6. Checks verdes + revisión → **squash merge** (un PR, un commit en `main`).
-7. Borrar la rama.
-
-### Cuándo squash y cuándo merge commit
-
-| Situación | Integración |
-|---|---|
-| PR de feature, fix, docs, chore | **Squash** — `main` queda con un commit por PR |
-| Release (`main` → tag) | **Merge commit** si hay rama de release; si no, tag directo |
-| Hotfix | Squash |
-
-El kit original prohíbe squash. Aquí se permite porque un solo commit por PR hace
-`git log` utilizable y el PR conserva la discusión. La prohibición de reescribir
-historia **publicada** sigue vigente.
 
 ## Pull requests
 
@@ -117,10 +131,11 @@ Plantilla mínima:
 - [ ] sin secretos ni datos reales
 ```
 
-- Un tema por PR. Diff objetivo < 400 líneas; si pasa, partir.
+- Un tema por PR (o por commit dentro de una rama de fase). Diff objetivo < 400
+  líneas; si pasa, partir.
 - El PR no sustituye la validación local.
-- Un PR que toca `core/prompts/`, `core/rag/params.py`, `corpus/` o el modelo **sin
-  tabla de evaluación se rechaza**, aunque el código sea impecable.
+- Un PR o commit que toca `core/prompts/`, `core/rag/params.py`, `corpus/` o el modelo
+  **sin tabla de evaluación se rechaza**, aunque el código sea impecable.
 
 ## Releases
 
@@ -168,8 +183,9 @@ Solo para errores críticos en producción.
 
 ## Reglas duras
 
-- No commits directos a `main`.
-- No squash cuando la rama es un release con historia relevante.
+- No commits directos a `main`: solo merges de rama de fase o PRs de cambio suelto.
+- **Nunca squash una rama de fase**: el historial pieza a pieza es trazabilidad, no
+  ruido.
 - No reescribir commits publicados ni `push --force`.
 - Nunca commitear `.env`, credenciales ni datos reales de clientes.
 - Nunca mergear con `poe eval` en rojo.

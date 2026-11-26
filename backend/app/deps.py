@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from app.config import Settings
 from app.core.orchestrator import Orchestrator
 from app.core.ports.llm import LLMProvider
+from app.core.rag.retrieval import RetrievalEngine
 
 
 @dataclass(frozen=True)
@@ -17,3 +18,4 @@ class Deps:
     settings: Settings
     llm: LLMProvider
     orchestrator: Orchestrator
+    retrieval: RetrievalEngine | None = None
