@@ -1,29 +1,30 @@
 """Puerto de almacenamiento vectorial.
 
-`core/` nunca importa `qdrant_client`: pide chunks y recibe dominio.
+`core/` nunca importa `qdrant_client`: pide chunks y recibe dominio. El tipo
+`RetrievedChunk` vive en `core.rag.domain` (fuente única) y aquí solo se re-exporta.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Protocol
 
+from app.core.rag.domain import RetrievedChunk
 
-@dataclass(frozen=True)
-class RetrievedChunk:
-    chunk_id: str
-    document_id: str
-    tenant_id: str
-    text: str
-    section: str | None
-    score: float
+__all__ = ["RetrievedChunk", "VectorStore"]
 
 
 class VectorStore(Protocol):
     name: str
 
-    async def upsert(self, tenant_id: str, chunks: Sequence[RetrievedChunk]) -> None: ...
+    async def ensure_collection(self, tenant_id: str) -> None: ...
+
+    async def upsert(
+        self,
+        tenant_id: str,
+        chunks: Sequence[RetrievedChunk],
+        vectors: Sequence[Sequence[float]],
+    ) -> None: ...
 
     async def search(
         self,
