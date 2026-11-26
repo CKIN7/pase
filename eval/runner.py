@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import json
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
@@ -39,13 +40,15 @@ def load_dataset() -> list[dict]:
     return cases
 
 
-def _hit(chunk_text: str, section: str, words: list[str]) -> bool:
-    haystack = chunk_text.lower()
-    import unicodedata
+def _fold(text: str) -> str:
+    normalized = unicodedata.normalize("NFD", text.lower())
+    folded = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
+    return " ".join(folded.split())
 
-    normalized = unicodedata.normalize("NFD", haystack)
-    haystack = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
-    return any(word.lower() in haystack for word in words)
+
+def _hit(chunk_text: str, section: str, words: list[str]) -> bool:
+    haystack = _fold(chunk_text)
+    return any(_fold(word) in haystack for word in words)
 
 
 async def run_eval(tenant_id: str) -> dict:
@@ -95,6 +98,9 @@ async def run_eval(tenant_id: str) -> dict:
 
 
 def main() -> int:
+    # La consola de Windows usa cp1252 y no imprime ✓/✗.
+    if sys.stdout.encoding and sys.stdout.encoding.lower() not in {"utf-8", "utf8"}:
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Evaluación de recall@5")
     parser.parse_args()
 
