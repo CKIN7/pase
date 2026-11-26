@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api.routers import chat, health
+from app.api.routers import chat, health, search
 from app.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.orchestrator import Orchestrator
 from app.core.ports.llm import REQUIRED_FOR_ANSWER
+from app.core.rag.params import DEFAULT_PARAMS
+from app.core.rag.retrieval import RetrievalEngine
 from app.deps import Deps
 from app.logging import configure_logging
-from app.providers.registry import build_llm
+from app.providers.registry import build_cached_embeddings, build_llm, build_vector_store
+from app.providers.sqlite_store import SQLiteChunkStore
 
 
 def build_deps(settings: Settings) -> Deps:
@@ -25,11 +30,42 @@ def build_deps(settings: Settings) -> Deps:
         model=settings.answer_model,
         required=REQUIRED_FOR_ANSWER,
     )
+
+    chunk_store = SQLiteChunkStore(settings.database_url.removeprefix("sqlite:///"))
+    cached_embeddings = build_cached_embeddings(settings, chunk_store)
+    vector_store = build_vector_store(settings)
+
+    retrieval = (
+        RetrievalEngine(
+            embeddings=cached_embeddings or _UnavailableEmbeddings(),
+            vector_store=vector_store,
+            chunk_repository=chunk_store,
+            params=DEFAULT_PARAMS,
+        )
+        if cached_embeddings is not None
+        else None
+    )
+
     return Deps(
         settings=settings,
         llm=llm,
         orchestrator=Orchestrator(settings=settings, llm=llm),
+        retrieval=retrieval,
     )
+
+
+class _UnavailableEmbeddings:
+    """Fallback honesto: sin proveedor de embeddings, el retrieval responde vacío."""
+
+    name = "unavailable"
+    model = "none"
+    dim = 0
+
+    async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        return [[0.0] for _ in texts]
+
+    async def embed_query(self, text: str) -> list[float]:
+        return [0.0]
 
 
 def create_app(settings: Settings | None = None, deps: Deps | None = None) -> FastAPI:
@@ -64,6 +100,7 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
 
     app.include_router(health.router, prefix="/health", tags=["health"])
     app.include_router(chat.router, prefix="/api", tags=["chat"])
+    app.include_router(search.router, prefix="/api", tags=["search"])
     return app
 
 
