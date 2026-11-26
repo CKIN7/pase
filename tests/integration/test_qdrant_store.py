@@ -6,8 +6,8 @@ En CI de la fase 6 se convierte en service con healthcheck.
 
 import pytest
 
-from app.providers.qdrant_store import QdrantStore
 from app.core.rag.domain import RetrievedChunk
+from app.providers.qdrant_store import QdrantStore
 
 QDRANT_URL = "http://localhost:6333"
 TENANT = "test-integration"
@@ -30,12 +30,10 @@ async def _fresh_store() -> QdrantStore:
     """Colección limpia por ejecución: el test no depende de estado previo."""
 
     store = QdrantStore(url=QDRANT_URL, prefix="chunks_test", model_slug="fake", dim=4)
-    await store._client.delete_collection(  # noqa: SLF001 - solo para el reset del test
-        store.collection_name(TENANT), missing_ok=True
-    )
-    await store._client.delete_collection(  # noqa: SLF001
-        store.collection_name("otro"), missing_ok=True
-    )
+    client = store._client  # noqa: SLF001 - solo para el reset del test
+    for name in (store.collection_name(TENANT), store.collection_name("otro")):
+        if await client.collection_exists(name):
+            await client.delete_collection(name)
     await store.ensure_collection(TENANT)
     return store
 
