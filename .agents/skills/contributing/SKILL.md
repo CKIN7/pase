@@ -17,9 +17,11 @@ No la uses para diseño de código (`architecture`) ni para corpus y prompts (`r
 
 ## No negociable
 
-- **No hay `develop`.** Trunk-based: `main` + ramas cortas.
-- `main` protegida: PR obligatorio, checks verdes, sin push directo ni force-push.
-- Squash en PR de feature/fix/docs/chore; merge commit para releases.
+- **No hay `develop`.** Trunk-based con rama por fase: `feat/fase-N-<slug>` con
+  commits atómicos, y **merge `--no-ff` a `main` al cerrar la fase**, conservando todo
+  el historial de la rama. Nunca squash una rama de fase.
+- Cambios sueltos (fix/doc/chore pequeño): rama corta y squash.
+- `main` protegida: sin push directo ni force-push.
 - **Un commit por cambio lógico**, no por archivo; el repo compila en cada commit.
 - Conventional Commits; el cuerpo explica el **porqué**.
 - Sin reescribir historia publicada.
@@ -37,16 +39,22 @@ No la uses para diseño de código (`architecture`) ni para corpus y prompts (`r
 | Tooling / deps | `chore/<slug>` | `main` |
 | Crítico en producción | `hotfix/<slug>` | tag en producción |
 
-## Flujo
+## Flujo por fase
 
 ```bash
 git switch main && git pull --ff-only
-git switch -c feat/nombre-corto
-# commits atómicos
+git switch -c feat/fase-N-slug
+# commit por pieza de la fase
 uv run poe lint && uv run poe test && uv run poe eval
 git push -u origin HEAD
-# PR → checks verdes → squash → borrar rama
+git switch main && git merge --no-ff feat/fase-N-slug   # conserva el historial
+git push origin main
+# tag v0.N.0 al cerrar → borrar rama
 ```
+
+## Cambios sueltos
+
+Rama corta + squash merge (un tema, un commit en `main`).
 
 ## Release
 
