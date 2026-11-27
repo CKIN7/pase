@@ -127,6 +127,33 @@ class QdrantStore:
             for hit in response.points
         ]
 
+    async def count_zero_vectors(self, tenant_id: str) -> int:
+        name = self.collection_name(tenant_id)
+        total = 0
+        offset: models.ExtendedPointId | None = None
+        while True:
+            points, offset = await self._client.scroll(
+                collection_name=name,
+                limit=256,
+                offset=offset,
+                with_vectors=True,
+                scroll_filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="tenant_id",
+                            match=models.MatchValue(value=tenant_id),
+                        )
+                    ]
+                ),
+            )
+            for point in points:
+                vector = point.vector or []
+                if all(component == 0.0 for component in vector):
+                    total += 1
+            if offset is None or not points:
+                break
+        return total
+
     async def delete_document(self, tenant_id: str, document_id: str) -> None:
         await self._client.delete(
             collection_name=self.collection_name(tenant_id),
