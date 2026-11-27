@@ -8,9 +8,13 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, TypeVar
+
+from pydantic import BaseModel
 
 from app.core.contracts import Role
+
+T = TypeVar("T", bound=BaseModel)
 
 
 @dataclass(frozen=True)
@@ -43,7 +47,6 @@ REQUIRED_FOR_ANSWER = frozenset({"streaming", "structured_output"})
 REQUIRED_FOR_ROUTER = frozenset({"structured_output"})
 
 
-@runtime_checkable
 class LLMProvider(Protocol):
     name: str
     model: str
@@ -60,8 +63,8 @@ class LLMProvider(Protocol):
     async def structured(
         self,
         *,
-        prompt: str,
-        schema: dict[str, Any],
-        context: str,
+        system: str,
+        user: str,
+        schema_model: type[T],
         temperature: float = 0.0,
-    ) -> dict[str, Any]: ...
+    ) -> T: ...

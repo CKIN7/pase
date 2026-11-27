@@ -1,19 +1,22 @@
 """Orquestador: único punto donde se compone una respuesta.
 
-Fase 0: sin recuperación. Ya emite eventos y guarda `prompt_hash` en la traza, que es
-el mecanismo que las fases siguientes reutilizan sin cambios.
+Pipeline: retrieval híbrido → umbral → contexto acotado → LLM estructurado →
+validador de citas → eventos. La garantía del producto (cero citas fuera de contexto,
+"no consta" sin alucinar) vive aquí y en el validador, no en el prompt.
 """
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from uuid import uuid4
 
 import structlog
 
 from app.config import Settings
+from app.core.citations.validator import NO_CONSTA, validate_answer
 from app.core.contracts import (
+    CitationEvent,
     DoneEvent,
     ErrorEvent,
     Event,
@@ -21,31 +24,37 @@ from app.core.contracts import (
     TokenEvent,
 )
 from app.core.errors import AppError
-from app.core.ports.llm import LLMProvider, Message
+from app.core.ports.llm import LLMProvider
 from app.core.prompts.loader import load_prompt, prompt_hash
+from app.core.rag.answer_schema import AnswerOutput
+from app.core.rag.context import build_context
+from app.core.rag.retrieval import RetrievalEngine
 
 log = structlog.get_logger(__name__)
 
 ANSWER_PROMPT_TASK = "answer"
-ANSWER_PROMPT_VERSION = "v1-phase0.md"
+ANSWER_PROMPT_VERSION = "v1.md"
+
+_TOKENS_PER_EVENT = 4  # reduce eventos SSE sin perder sensación de streaming
 
 
 @dataclass
 class Orchestrator:
     settings: Settings
     llm: LLMProvider
-    _prompt: str = field(init=False, repr=False)
-    prompt_hash: str = field(init=False)
+    retrieval: RetrievalEngine | None = None
+    _prompt: str = ""  # set en __post_init__
+    prompt_hash: str = ""
 
     def __post_init__(self) -> None:
         self._prompt = load_prompt(ANSWER_PROMPT_TASK, ANSWER_PROMPT_VERSION)
         self.prompt_hash = prompt_hash(self._prompt)
 
-    def _messages(self, inbound: InboundMessage) -> list[Message]:
-        return [
-            Message(role="system", content=self._prompt),
-            Message(role="user", content=f"[idioma={inbound.locale}] {inbound.text}"),
-        ]
+    def _user_message(self, inbound: InboundMessage, context: str) -> str:
+        parts = [f"[idioma={inbound.locale}] Pregunta del cliente: {inbound.text}"]
+        if context:
+            parts.append(f"Contexto recuperado:\n{context}")
+        return "\n\n".join(parts)
 
     async def stream_reply(self, inbound: InboundMessage) -> AsyncIterator[Event]:
         trace_id = uuid4().hex
@@ -64,12 +73,69 @@ class Orchestrator:
         )
 
         try:
-            async for token in self.llm.stream(self._messages(inbound)):
-                yield TokenEvent(text=token)
+            # 1. Recuperación. Sin embeddings configurados, honestidad ante todo.
+            if self.retrieval is None:
+                yield TokenEvent(text=NO_CONSTA)
+                yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+                log.warning("turn.no_retrieval", trace_id=trace_id)
+                return
+
+            result = await self.retrieval.retrieve(inbound.tenant_id, inbound.text)
+
+            # 2. Umbral: nada relevante → "no consta" sin llamar al LLM.
+            if result.below_threshold or not result.chunks:
+                log.info(
+                    "turn.no_consta",
+                    trace_id=trace_id,
+                    best_dense_score=round(result.best_dense_score, 4),
+                )
+                yield TokenEvent(text=NO_CONSTA)
+                yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+                return
+
+            # 3. Contexto acotado + LLM estructurado.
+            context = build_context(result.chunks, max_chunks=self._top_final())
+            output = await self.llm.structured(
+                system=self._prompt,
+                user=self._user_message(inbound, context),
+                schema_model=AnswerOutput,
+            )
+
+            # 4. Validación determinista.
+            validated = validate_answer(output, result.chunks)
+
+            # 5. Eventos: texto troceado + citas validadas.
+            for piece in _chunk_text(validated.answer, _TOKENS_PER_EVENT):
+                yield TokenEvent(text=piece)
+            for citation in validated.citations:
+                chunk = next((c for c in result.chunks if c.chunk_id == citation.chunk_id), None)
+                if chunk is not None:
+                    yield CitationEvent(
+                        chunk_id=chunk.chunk_id,
+                        source=chunk.source,
+                        section=chunk.section,
+                        snippet=chunk.text[:280],
+                    )
+
+            if validated.unsupported:
+                log.warning(
+                    "turn.unsupported_claims",
+                    trace_id=trace_id,
+                    removed=validated.removed_citations,
+                )
+
+            yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+            log.info(
+                "turn.done",
+                trace_id=trace_id,
+                citations=len(validated.citations),
+                removed=validated.removed_citations,
+                insufficient=validated.insufficient,
+                confidence=output.confidence,
+            )
         except AppError as exc:
             log.warning("turn.provider_error", trace_id=trace_id, code=exc.code)
             yield ErrorEvent(code=exc.code, message=exc.message, trace_id=trace_id)
-            return
         except Exception:  # noqa: BLE001 - el borde debe degradar, no tumbar el stream
             log.exception("turn.unexpected_error", trace_id=trace_id)
             yield ErrorEvent(
@@ -77,7 +143,17 @@ class Orchestrator:
                 message="Ha ocurrido un error inesperado.",
                 trace_id=trace_id,
             )
-            return
 
-        yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
-        log.info("turn.done", trace_id=trace_id, session_id=session_id)
+    def _top_final(self) -> int:
+        if self.retrieval is None:
+            return 6
+        return self.retrieval._params.top_final  # noqa: SLF001 - mismo agregado
+
+
+def _chunk_text(text: str, words_per_event: int) -> list[str]:
+    words = text.split(" ")
+    pieces = []
+    for start in range(0, len(words), words_per_event):
+        piece = " ".join(words[start : start + words_per_event])
+        pieces.append(piece + " " if start + words_per_event < len(words) else piece)
+    return pieces or [text]
