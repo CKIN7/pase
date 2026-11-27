@@ -80,6 +80,30 @@ body {
   color: var(--muted);
 }
 
+.citation {
+  margin-bottom: 4px;
+}
+
+.cite-badge {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #14100e;
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.cite-snippet {
+  display: block;
+  margin-top: 3px;
+  font-style: italic;
+  opacity: 0.75;
+  font-size: 0.75rem;
+}
+
 .error {
   margin: 8px 0 0;
   color: #ff8a7a;

@@ -92,14 +92,14 @@ export default function App() {
       <header className="header">
         <h1>Pase</h1>
         <p className="subtitle">
-          Fase 0 · esqueleto de canal. Aún sin corpus ni reservas.
+          Cada respuesta con su fuente. Lo que no está en la carta, no sale.
         </p>
       </header>
 
       <section className="chat" aria-live="polite">
         {messages.length === 0 && (
           <p className="empty">
-            Prueba con «¿Tenéis terraza?» para ver el contrato de eventos funcionando.
+            Prueba con «¿Tenéis terraza?» o «¿Qué alérgenos tiene el tiramisú?».
           </p>
         )}
 
@@ -110,9 +110,17 @@ export default function App() {
             {message.citations.length > 0 && (
               <ul className="citations">
                 {message.citations.map((citation) => (
-                  <li key={citation.chunk_id}>
+                  <li
+                    key={citation.chunk_id}
+                    title={citation.snippet ?? undefined}
+                    className="citation"
+                  >
+                    <span className="cite-badge">Fuente</span>{" "}
                     <strong>{citation.source}</strong>
                     {citation.section ? ` · ${citation.section}` : ""}
+                    {citation.snippet && (
+                      <span className="cite-snippet">{citation.snippet}</span>
+                    )}
                   </li>
                 ))}
               </ul>
