@@ -12,6 +12,7 @@ from typing import Protocol
 
 import structlog
 
+from app.core.errors import ProviderError
 from app.core.ports.embedding import EmbeddingProvider
 from app.core.ports.vector_store import VectorStore
 from app.core.rag.chunker import CorpusError, parse_document
@@ -106,6 +107,15 @@ class IngestService:
                 path=relative,
                 chunks=len(parsed.chunks),
                 model=f"{self._embeddings.name}:{self._embeddings.model}",
+            )
+
+        zero = await self._vector_store.count_zero_vectors(self._tenant_id)
+        if zero:
+            raise ProviderError(
+                f"ingesta verificada con {zero} vectores nulos en el índice: la rama "
+                "densa rendiría 0 con cualquier consulta. Revisa la caché y el proveedor "
+                "de embeddings y re-ejecuta con --force.",
+                code="zero_vectors",
             )
 
         return IngestReport(

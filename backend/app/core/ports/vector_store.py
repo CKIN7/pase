@@ -34,6 +34,15 @@ class VectorStore(Protocol):
         limit: int,
     ) -> list[RetrievedChunk]: ...
 
+    async def count_zero_vectors(self, tenant_id: str) -> int:
+        """Puntos cuyo vector es todo ceros (corrupción silenciosa).
+
+        Un vector nulo rinde coseno 0 con cualquier consulta: la rama densa muere sin
+        error visible. La ingesta lo verifica al terminar y falla si lo encuentra.
+        """
+
+        ...
+
     async def delete_document(self, tenant_id: str, document_id: str) -> None: ...
 
     async def count(self, tenant_id: str) -> int: ...
