@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -37,7 +35,7 @@ def build_deps(settings: Settings) -> Deps:
 
     retrieval = (
         RetrievalEngine(
-            embeddings=cached_embeddings or _UnavailableEmbeddings(),
+            embeddings=cached_embeddings,
             vector_store=vector_store,
             chunk_repository=chunk_store,
             params=DEFAULT_PARAMS,
@@ -49,23 +47,9 @@ def build_deps(settings: Settings) -> Deps:
     return Deps(
         settings=settings,
         llm=llm,
-        orchestrator=Orchestrator(settings=settings, llm=llm),
+        orchestrator=Orchestrator(settings=settings, llm=llm, retrieval=retrieval),
         retrieval=retrieval,
     )
-
-
-class _UnavailableEmbeddings:
-    """Fallback honesto: sin proveedor de embeddings, el retrieval responde vacío."""
-
-    name = "unavailable"
-    model = "none"
-    dim = 0
-
-    async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
-        return [[0.0] for _ in texts]
-
-    async def embed_query(self, text: str) -> list[float]:
-        return [0.0]
 
 
 def create_app(settings: Settings | None = None, deps: Deps | None = None) -> FastAPI:
