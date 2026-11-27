@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 import structlog
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.core.errors import ConfigurationError, ProviderError
 from app.core.ports.embedding import EmbeddingProvider
 from app.core.ports.llm import LLMProvider
@@ -18,6 +18,7 @@ from app.core.ports.vector_store import VectorStore
 from app.providers.echo import EchoLLM
 from app.providers.embedding_cache import CachedEmbeddings
 from app.providers.gemini.embed import GeminiEmbeddings
+from app.providers.gemini.llm import GeminiLLM
 from app.providers.qdrant_store import QdrantStore
 from app.providers.sqlite_store import SQLiteChunkStore
 
@@ -25,8 +26,18 @@ log = structlog.get_logger(__name__)
 
 LLMFactories = dict[str, Callable[[str], LLMProvider]]
 
+
+def _gemini_key() -> str:
+    key = get_settings().gemini_api_key
+    return key.get_secret_value() if key else ""
+
+
 LLM_PROVIDERS: LLMFactories = {
     "echo": EchoLLM,
+    "gemini": lambda model: GeminiLLM(
+        api_key=_gemini_key(),
+        model=model,
+    ),
 }
 
 EMBEDDING_PROVIDERS: dict[str, Callable[[Settings], EmbeddingProvider]] = {

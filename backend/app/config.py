@@ -32,9 +32,9 @@ class Settings(BaseSettings):
 
     # Roles independientes: se puede clasificar con un modelo y responder con otro.
     answer_provider: str = "echo"
-    answer_model: str = "gemini-2.5-flash"
+    answer_model: str = "gemini-3.8-flash"
     router_provider: str = "echo"
-    router_model: str = "gemini-2.5-flash-lite"
+    router_model: str = "gemini-3.8-flash-lite"
     embeddings_provider: str = "gemini"
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = Field(default=768, gt=0)
