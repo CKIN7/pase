@@ -77,6 +77,16 @@ casos (el umbral sube a 0.85 con 40 en la fase 3).
 | 3 | Job de CI con `EVAL_FIXTURES=replay` |
 | 4 | Regrabado de fixtures (`eval:record`) y documentación |
 | 5 | Puertas duras en CI |
+| 6 *(opt)* | Normalización de la clave de caché de embeddings |
+
+**Optimización candidata (solo si el volumen lo justifica):** la caché de
+embeddings usa el texto crudo como clave, así que cada variante tipográfica de
+una pregunta (tilde, mayúscula, espacio extra) paga su propia llamada de API la
+primera vez. Normalizar antes de hashear (plegado de tildes NFD + `strip` +
+minúsculas, mismo criterio que `_fold` en `eval/runner.py`) haría compartir
+clave a variantes equivalentes. Es una decisión de parámetros: no se mergea sin
+`poe eval` y sin verificar que el recall@5 no baja (la calidad no cambia — el
+embedding es robusto a tildes y BM25 ya pliega —, pero la regla nº 6 manda).
 
 **Cierre:** `poe eval` con tabla; un PR que baja 2 puntos se bloquea.
 **Tag:** `v0.4.0`
