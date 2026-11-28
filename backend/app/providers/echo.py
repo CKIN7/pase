@@ -8,9 +8,14 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Sequence
-from typing import Any
+from typing import TypeVar, cast
+
+from pydantic import BaseModel
 
 from app.core.ports.llm import Capabilities, Message
+from app.core.rag.answer_schema import AnswerOutput, Citation
+
+T = TypeVar("T", bound=BaseModel)
 
 
 class EchoLLM:
@@ -48,15 +53,40 @@ class EchoLLM:
     async def structured(
         self,
         *,
-        prompt: str,
-        schema: dict[str, Any],
-        context: str,
+        system: str,
+        user: str,
+        schema_model: type[T],
         temperature: float = 0.0,
-    ) -> dict[str, Any]:
-        del prompt, schema, temperature
-        return {
-            "answer": context or "No consta en la información disponible.",
-            "citations": [],
-            "insufficient_context": not bool(context),
-            "confidence": 0.0,
-        }
+    ) -> T:
+        """Respuesta determinista a partir del contexto: primera cita del contexto.
+
+        Permite demostrar el pipeline completo (retrieval → schema → validación →
+        eventos) sin claves ni coste. No es un mock de test: es el adaptador de fase 0.
+        """
+
+        del system, temperature
+        block = next((line for line in user.splitlines() if line.startswith("[c_")), "")
+        chunk_id = block.split("|")[0].strip("[] ") if block else ""
+        text_start = user.find("\n", user.find(block)) + 1 if block else 0
+        text_end = user.find("\n\n---", text_start)
+        answer = user[text_start : text_end if text_end != -1 else None].strip()
+
+        if not chunk_id or not answer:
+            return cast(
+                T,
+                AnswerOutput(
+                    answer="No lo tengo en la información del restaurante todavía.",
+                    citations=[],
+                    insufficient_context=True,
+                    confidence=0.3,
+                ),
+            )
+        return cast(
+            T,
+            AnswerOutput(
+                answer=answer,
+                citations=[Citation(claim=answer[:120], chunk_id=chunk_id)],
+                insufficient_context=False,
+                confidence=0.4,
+            ),
+        )

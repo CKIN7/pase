@@ -28,8 +28,8 @@ def test_chat_streams_tokens_and_closes_with_done(client: TestClient) -> None:
     assert kinds[-1] == "done"
 
     answer = "".join(payload["text"] for kind, payload in events if kind == "token")
-    assert "pruebas" in answer
-    assert "¿Tenéis terraza?" in answer
+    # Fase 2: sin retrieval configurado el chat es honesto ("no consta"), no "en pruebas".
+    assert "No lo tengo" in answer
 
     done = events[-1][1]
     assert done["session_id"]

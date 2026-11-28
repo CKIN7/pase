@@ -8,3 +8,7 @@
 {"id": "recall-008", "pregunta": "¿Cuánto cuesta el menú del día?", "esperado": {"seccion": "menu", "palabras": ["menú del día"]}, "idioma": "es", "categoria": "menu"}
 {"id": "recall-009", "pregunta": "¿Hacéis entrega a domicilio?", "esperado": {"seccion": "faq", "palabras": ["no hacemos entrega a domicilio"]}, "idioma": "es", "categoria": "faq"}
 {"id": "recall-010", "pregunta": "¿Cómo cancelo una reserva?", "esperado": {"seccion": "reservas", "palabras": ["tres horas de antelación"]}, "idioma": "es", "categoria": "reservas"}
+{"id": "cite-001", "pregunta": "¿Qué alérgenos tiene el tiramisú?", "esperado": {"seccion": "menu", "palabras": ["tiramisu de la casa"], "debe_citar": true}, "idioma": "es", "categoria": "alergenos"}
+{"id": "cite-002", "pregunta": "What time do you open for lunch?", "esperado": {"seccion": "horarios", "palabras": ["13:00"], "debe_citar": true}, "idioma": "en", "categoria": "horarios"}
+{"id": "cite-003", "pregunta": "¿Cuánto cuesta el menú degustación y qué incluye?", "esperado": {"seccion": "menu", "palabras": ["48,00"], "debe_citar": true}, "idioma": "es", "categoria": "menu"}
+{"id": "cite-004", "pregunta": "¿Cuál es el mejor yate del mundo?", "esperado": {"seccion": "fuera_de_alcance", "palabras": [], "debe_citar": false}, "idioma": "es", "categoria": "fuera_de_alcance"}
