@@ -35,6 +35,20 @@ jobs:
       - run: uv sync --frozen
       - run: uv run poe test
 
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EVAL_FIXTURES: replay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Evaluación con fixtures (offline: sin Qdrant, sin claves)
+        run: uv run poe eval
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10

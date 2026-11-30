@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Cuánto cuesta la paella de marisco?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_b7c9b04323",
+      "source": "menu.md",
+      "section": "Carta > Arroces y guisos > Paella de marisco",
+      "text": "Carta > Arroces y guisos > Paella de marisco\n\nArroz con caldo de marisco, gamba roja, mejillón y calamar. Para compartir, mínimo dos\npersonas.",
+      "score": 0.752
+    },
+    {
+      "chunk_id": "c_78c581dc75",
+      "source": "menu.md",
+      "section": "Menu > Rice and stews > Seafood paella",
+      "text": "Menu > Rice and stews > Seafood paella\n\nRice with seafood broth, red prawn, mussels and squid. To share, minimum two people.",
+      "score": 0.7094
+    },
+    {
+      "chunk_id": "c_f5557b49df",
+      "source": "menu.md",
+      "section": "Carta > Menú degustación > Menú degustación Carmen",
+      "text": "Carta > Menú degustación > Menú degustación Carmen\n\nSeis pases de temporada. Mínimo dos personas y reserva con veinticuatro horas de\nantelación. El maridaje de vinos es opcional y cuesta 18,00 EUR por persona. Las\nbebidas no incluidas en el maridaje se cobran aparte.",
+      "score": 0.6455
+    },
+    {
+      "chunk_id": "c_f47ad90001",
+      "source": "menu.md",
+      "section": "Carta",
+      "text": "Carta\n\nLa carta cambia con la temporada. La información de precio y alérgenos de cada plato es\nla que declara la cocina y se actualiza en cada cambio de carta.",
+      "score": 0.6623
+    },
+    {
+      "chunk_id": "c_059791a367",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?\n\nEl interior es siempre sin humos. La terraza está libre de humos durante el servicio\nde comidas de 13:00 a 16:00.\n\nLos menores de seis años que compartan plato no se cobran. El menú infantil cuesta\n8,50 EUR y incluye primer plato, segundo y helado.",
+      "score": 0.6195
+    },
+    {
+      "chunk_id": "c_5528da5697",
+      "source": "horarios.md",
+      "section": "Horarios > Horario del restaurante > Cenas",
+      "text": "Horarios > Horario del restaurante > Cenas\n\nDe martes a domingo de 13:00 a 16:00. La cocina deja de tomar comandas a las 15:45.\n\nDe martes a sábado de 20:00 a 23:30. La cocina deja de tomar comandas a las 22:45.",
+      "score": 0.6122
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}

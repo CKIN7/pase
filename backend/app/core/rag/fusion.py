@@ -45,6 +45,7 @@ def rrf_merge(
                 score=existing.score,
                 rank_dense=existing.rank_dense or rank,
                 rank_sparse=chunk.rank_sparse or rank,
+                metadata=existing.metadata or chunk.metadata,
             )
 
     ordered_ids = sorted(scores, key=lambda cid: scores[cid], reverse=True)[:top_final]

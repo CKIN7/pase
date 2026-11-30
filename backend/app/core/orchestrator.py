@@ -14,7 +14,7 @@ from uuid import uuid4
 import structlog
 
 from app.config import Settings
-from app.core.citations.validator import NO_CONSTA, validate_answer
+from app.core.citations.validator import NO_CONSTA, ValidatedAnswer, validate_answer
 from app.core.contracts import (
     CitationEvent,
     DoneEvent,
@@ -28,6 +28,7 @@ from app.core.ports.llm import LLMProvider
 from app.core.prompts.loader import load_prompt, prompt_hash
 from app.core.rag.answer_schema import AnswerOutput
 from app.core.rag.context import build_context
+from app.core.rag.domain import RetrievedChunk
 from app.core.rag.retrieval import RetrievalEngine
 
 log = structlog.get_logger(__name__)
@@ -36,6 +37,17 @@ ANSWER_PROMPT_TASK = "answer"
 ANSWER_PROMPT_VERSION = "v1.md"
 
 _TOKENS_PER_EVENT = 4  # reduce eventos SSE sin perder sensación de streaming
+
+
+@dataclass
+class TurnResolution:
+    """Un turno resuelto, sin capa de transporte: lo que la evaluación audita."""
+
+    answer: str
+    below_threshold: bool
+    chunks: list[RetrievedChunk]  # el contexto enviado al modelo
+    model_output: AnswerOutput | None  # lo que propuso el LLM, antes de validar
+    validated: ValidatedAnswer | None
 
 
 @dataclass
@@ -56,6 +68,45 @@ class Orchestrator:
             parts.append(f"Contexto recuperado:\n{context}")
         return "\n\n".join(parts)
 
+    async def resolve(self, inbound: InboundMessage) -> TurnResolution:
+        """Resuelve un turno completo: retrieval → LLM → validación.
+
+        Sin eventos ni transporte: la capa de eventos (stream_reply) y la
+        evaluación offline consumen esto. Propaga AppError; el borde decide.
+        """
+
+        # 1. Recuperación. Sin embeddings configurados, honestidad ante todo.
+        if self.retrieval is None:
+            return TurnResolution(
+                answer=NO_CONSTA, below_threshold=True, chunks=[], model_output=None, validated=None
+            )
+
+        result = await self.retrieval.retrieve(inbound.tenant_id, inbound.text)
+
+        # 2. Umbral: nada relevante → "no consta" sin llamar al LLM.
+        if result.below_threshold or not result.chunks:
+            return TurnResolution(
+                answer=NO_CONSTA, below_threshold=True, chunks=[], model_output=None, validated=None
+            )
+
+        # 3. Contexto acotado + LLM estructurado.
+        context = build_context(result.chunks, max_chunks=self._top_final())
+        output = await self.llm.structured(
+            system=self._prompt,
+            user=self._user_message(inbound, context),
+            schema_model=AnswerOutput,
+        )
+
+        # 4. Validación determinista.
+        validated = validate_answer(output, result.chunks)
+        return TurnResolution(
+            answer=validated.answer,
+            below_threshold=False,
+            chunks=list(result.chunks),
+            model_output=output,
+            validated=validated,
+        )
+
     async def stream_reply(self, inbound: InboundMessage) -> AsyncIterator[Event]:
         trace_id = uuid4().hex
         session_id = inbound.session_id
@@ -73,42 +124,25 @@ class Orchestrator:
         )
 
         try:
-            # 1. Recuperación. Sin embeddings configurados, honestidad ante todo.
-            if self.retrieval is None:
-                yield TokenEvent(text=NO_CONSTA)
-                yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
-                log.warning("turn.no_retrieval", trace_id=trace_id)
-                return
+            resolution = await self.resolve(inbound)
 
-            result = await self.retrieval.retrieve(inbound.tenant_id, inbound.text)
-
-            # 2. Umbral: nada relevante → "no consta" sin llamar al LLM.
-            if result.below_threshold or not result.chunks:
-                log.info(
-                    "turn.no_consta",
+            if resolution.below_threshold:
+                log.info("turn.no_consta", trace_id=trace_id)
+            elif resolution.validated and resolution.validated.unsupported:
+                log.warning(
+                    "turn.unsupported_claims",
                     trace_id=trace_id,
-                    best_dense_score=round(result.best_dense_score, 4),
+                    removed=resolution.validated.removed_citations,
                 )
-                yield TokenEvent(text=NO_CONSTA)
-                yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
-                return
 
-            # 3. Contexto acotado + LLM estructurado.
-            context = build_context(result.chunks, max_chunks=self._top_final())
-            output = await self.llm.structured(
-                system=self._prompt,
-                user=self._user_message(inbound, context),
-                schema_model=AnswerOutput,
-            )
-
-            # 4. Validación determinista.
-            validated = validate_answer(output, result.chunks)
-
-            # 5. Eventos: texto troceado + citas validadas.
-            for piece in _chunk_text(validated.answer, _TOKENS_PER_EVENT):
+            for piece in _chunk_text(resolution.answer, _TOKENS_PER_EVENT):
                 yield TokenEvent(text=piece)
-            for citation in validated.citations:
-                chunk = next((c for c in result.chunks if c.chunk_id == citation.chunk_id), None)
+
+            for citation in resolution.validated.citations if resolution.validated else []:
+                chunk = next(
+                    (c for c in resolution.chunks if c.chunk_id == citation.chunk_id),
+                    None,
+                )
                 if chunk is not None:
                     yield CitationEvent(
                         chunk_id=chunk.chunk_id,
@@ -117,21 +151,15 @@ class Orchestrator:
                         snippet=chunk.text[:280],
                     )
 
-            if validated.unsupported:
-                log.warning(
-                    "turn.unsupported_claims",
-                    trace_id=trace_id,
-                    removed=validated.removed_citations,
-                )
-
             yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
             log.info(
                 "turn.done",
                 trace_id=trace_id,
-                citations=len(validated.citations),
-                removed=validated.removed_citations,
-                insufficient=validated.insufficient,
-                confidence=output.confidence,
+                citations=len(resolution.validated.citations) if resolution.validated else 0,
+                removed=resolution.validated.removed_citations if resolution.validated else 0,
+                insufficient=resolution.validated.insufficient
+                if resolution.validated
+                else resolution.below_threshold,
             )
         except AppError as exc:
             log.warning("turn.provider_error", trace_id=trace_id, code=exc.code)

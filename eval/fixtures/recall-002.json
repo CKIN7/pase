@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Tenéis opciones sin gluten?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_212d0d7f52",
+      "source": "alergenos.md",
+      "section": "Alérgenos > Cocina y controles",
+      "text": "Alérgenos > Cocina y controles\n\nLa cocina separa utensilios y superficies entre preparaciones con y sin gluten, y\ntrabaja con protocolo de limpieza entre platos. Cocinamos con aceite de girasol alto\noleico.",
+      "score": 0.7382
+    },
+    {
+      "chunk_id": "c_da72384915",
+      "source": "alergenos.md",
+      "section": "Allergens > Kitchen and controls",
+      "text": "Allergens > Kitchen and controls\n\nThe kitchen separates utensils and surfaces between preparations with and without\ngluten, and follows a cleaning protocol between dishes. We cook with high-oleic\nsunflower oil.",
+      "score": 0.7131
+    },
+    {
+      "chunk_id": "c_d048f11847",
+      "source": "alergenos.md",
+      "section": "Alérgenos > Cambios de carta",
+      "text": "Alérgenos > Cambios de carta\n\nTodas las frituras de la casa se preparan en una freidora compartida, por lo que no\npodemos garantizar la ausencia total de trazas de gluten y pescado en platos fritos,\naunque la ficha del plato no los declare.\n\nLa carta cambia con la temporada y las fichas de alérgenos se actualizan con cada\ncambio. Ante cualquier duda entre la ficha y la carta, prevalece la ficha.",
+      "score": 0.7134
+    },
+    {
+      "chunk_id": "c_9e63c99ced",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?\n\nNo hacemos entrega a domicilio. Solo recogida en el local para pedidos del menú del\ndía, con al menos dos horas de antelación, llamando al 910 000 000.\n\nSí, wifi gratuito para clientes. La clave la indica el personal de sala en la barra.",
+      "score": 0.6618
+    },
+    {
+      "chunk_id": "c_0a361cf332",
+      "source": "alergenos.md",
+      "section": "Allergens > Menu changes",
+      "text": "Allergens > Menu changes\n\nAll fried dishes in the house are prepared in a shared fryer, so we cannot guarantee\nthe total absence of traces of gluten and fish in fried dishes, even if the fact sheet\ndoes not declare them.\n\nThe menu changes with the season and the allergen fact sheets are updated with every\nchange. If there is any doubt between the fact sheet and the menu, the fact sheet\nprevails.",
+      "score": 0.6788
+    },
+    {
+      "chunk_id": "c_059791a367",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?\n\nEl interior es siempre sin humos. La terraza está libre de humos durante el servicio\nde comidas de 13:00 a 16:00.\n\nLos menores de seis años que compartan plato no se cobran. El menú infantil cuesta\n8,50 EUR y incluye primer plato, segundo y helado.",
+      "score": 0.6456
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}

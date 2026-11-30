@@ -50,11 +50,18 @@ class RetrievalEngine:
 
         query_vector = await self._embeddings.embed_query(query)
 
-        dense = await self._vector_store.search(
+        dense_hits = await self._vector_store.search(
             tenant_id,
             query_vector,
             limit=self._params.top_dense,
         )
+        chunks = self._chunk_repository.list_for_tenant(tenant_id)
+        sparse_chunks = self._sparse_search(chunks, query)
+
+        # Los metadatos (precio, alérgenos, apto vegano/sin gluten) viven fuera del
+        # texto del chunk: se unen aquí para que el contexto del LLM los vea. SQLite
+        # es la fuente de verdad; Qdrant queda como índice de vectores puro.
+        metadata_by_id = {c.chunk_id: c.metadata for c in chunks}
         dense = [
             RetrievedChunk(
                 chunk_id=chunk.chunk_id,
@@ -64,12 +71,10 @@ class RetrievalEngine:
                 section=chunk.section,
                 score=chunk.score,
                 rank_dense=rank,
+                metadata=metadata_by_id.get(chunk.chunk_id, {}),
             )
-            for rank, chunk in enumerate(dense, start=1)
+            for rank, chunk in enumerate(dense_hits, start=1)
         ]
-
-        chunks = self._chunk_repository.list_for_tenant(tenant_id)
-        sparse_chunks = self._sparse_search(chunks, query)
 
         merged = rrf_merge(
             dense,
@@ -110,6 +115,7 @@ class RetrievalEngine:
                 section=chunks[chunk_index].breadcrumb,
                 score=score,
                 rank_sparse=rank,
+                metadata=dict(chunks[chunk_index].metadata),
             )
             for rank, (chunk_index, score) in enumerate(hits, start=1)
         ]

@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Cuánto cuesta el menú infantil?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_059791a367",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?\n\nEl interior es siempre sin humos. La terraza está libre de humos durante el servicio\nde comidas de 13:00 a 16:00.\n\nLos menores de seis años que compartan plato no se cobran. El menú infantil cuesta\n8,50 EUR y incluye primer plato, segundo y helado.",
+      "score": 0.7633
+    },
+    {
+      "chunk_id": "c_f5557b49df",
+      "source": "menu.md",
+      "section": "Carta > Menú degustación > Menú degustación Carmen",
+      "text": "Carta > Menú degustación > Menú degustación Carmen\n\nSeis pases de temporada. Mínimo dos personas y reserva con veinticuatro horas de\nantelación. El maridaje de vinos es opcional y cuesta 18,00 EUR por persona. Las\nbebidas no incluidas en el maridaje se cobran aparte.",
+      "score": 0.6733
+    },
+    {
+      "chunk_id": "c_c3d737bc3d",
+      "source": "grupos-y-eventos.md",
+      "section": "Grupos y eventos > Eventos privados > Salón privado",
+      "text": "Grupos y eventos > Eventos privados > Salón privado\n\nEl menú cerrado de grupos tiene tres precios: 25,00 EUR, 32,00 EUR y 40,00 EUR por\npersona, según los segundos elegidos. Bebidas aparte.\n\nDisponemos de un salón para eventos privados de hasta cuarenta personas. Los\npresupuestos se preparan a medida por correo electrónico a\neventos@lacazueladecarmen.example indicando fecha aproximada y número de invitados.",
+      "score": 0.6489
+    },
+    {
+      "chunk_id": "c_9e63c99ced",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?\n\nNo hacemos entrega a domicilio. Solo recogida en el local para pedidos del menú del\ndía, con al menos dos horas de antelación, llamando al 910 000 000.\n\nSí, wifi gratuito para clientes. La clave la indica el personal de sala en la barra.",
+      "score": 0.6167
+    },
+    {
+      "chunk_id": "c_ebdd5bc947",
+      "source": "menu.md",
+      "section": "Menu",
+      "text": "Menu\n\nThe menu changes with the season. The price and allergen information for each dish is\nwhat the kitchen declares and is updated with every menu change.",
+      "score": 0.6484
+    },
+    {
+      "chunk_id": "c_ed1b61123a",
+      "source": "grupos-y-eventos.md",
+      "section": "Grupos y eventos > Grupos > Grupos grandes",
+      "text": "Grupos y eventos > Grupos > Grupos grandes\n\nLas reservas online admiten hasta ocho personas por mesa. Para grupos de nueve a\nveinte personas se ofrece un menú cerrado con cuarenta y ocho horas de antelación,\nllamando al 910 000 000 o por correo a hola@lacazueladecarmen.example. El asistente\nderiva estos grupos a una persona del restaurante.",
+      "score": 0.6244
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}

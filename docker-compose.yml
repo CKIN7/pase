@@ -6,7 +6,14 @@ services:
       - "6333:6333"
       - "6334:6334"
     volumes:
-      - ./data/qdrant:/qdrant/storage
+      # Named volume (ext4 dentro de la VM de Docker), no un bind mount NTFS:
+      # el mmap de Qdrant sobre un bind mount de Windows se corrompe en apagones
+      # y amanece con vectores a cero (tres veces en desarrollo). Ver
+      # playbook/devops.md § trampas conocidas.
+      - pase-qdrant:/qdrant/storage
+
+volumes:
+  pase-qdrant:
     healthcheck:
       test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
       interval: 5s

@@ -43,6 +43,7 @@ class Chunk:
             text=self.text,
             section=self.breadcrumb,
             score=score,
+            metadata=dict(self.metadata),
         )
 
 
@@ -58,6 +59,7 @@ class RetrievedChunk:
     score: float
     rank_dense: int | None = None
     rank_sparse: int | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
     def source(self) -> str:

@@ -1,0 +1,77 @@
+{
+  "saved_at": "2026-11-30T19:20:00+00:00",
+  "meta": {
+    "pregunta": "¿Qué alérgenos tiene el tiramisú?",
+    "prompt_hash": "b6413e71f370",
+    "mode": "record"
+  },
+  "answer": "¡Hola! El tiramisú de la casa contiene gluten, huevo y lácteos. Para alergias graves, indícalo al reservar y confirma con el personal de sala. ¡Un saludo!",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_be47e2bf5c",
+      "source": "alergenos.md",
+      "section": "Alérgenos > Política de información sobre alérgenos",
+      "text": "Alérgenos > Política de información sobre alérgenos\n\nLa información de alérgenos de cada plato es la que declara la cocina en la ficha de\ncada plato de la carta. No se estima ni se deduce: si un plato no declara un alérgeno,\nla respuesta oficial es que ese alérgeno no consta para ese plato.\n\nPara alergias graves o intolerancias, el cliente debe indicarlo al reservar y\nconsultarlo de nuevo con el personal de sala antes de pedir.",
+      "score": 0.6794
+    },
+    {
+      "chunk_id": "c_2294f8b550",
+      "source": "menu.md",
+      "section": "Carta > Postres > Tiramisú de la casa",
+      "text": "Carta > Postres > Tiramisú de la casa\n\nTiramisú clásico con bizcocho de soletilla, mascarpone y café.",
+      "score": 0.6808
+    },
+    {
+      "chunk_id": "c_814f941320",
+      "source": "menu.md",
+      "section": "Menu > Desserts > House tiramisu",
+      "text": "Menu > Desserts > House tiramisu\n\nClassic tiramisu with sponge fingers, mascarpone and coffee.",
+      "score": 0.6462
+    },
+    {
+      "chunk_id": "c_d048f11847",
+      "source": "alergenos.md",
+      "section": "Alérgenos > Cambios de carta",
+      "text": "Alérgenos > Cambios de carta\n\nTodas las frituras de la casa se preparan en una freidora compartida, por lo que no\npodemos garantizar la ausencia total de trazas de gluten y pescado en platos fritos,\naunque la ficha del plato no los declare.\n\nLa carta cambia con la temporada y las fichas de alérgenos se actualizan con cada\ncambio. Ante cualquier duda entre la ficha y la carta, prevalece la ficha.",
+      "score": 0.651
+    },
+    {
+      "chunk_id": "c_f47ad90001",
+      "source": "menu.md",
+      "section": "Carta",
+      "text": "Carta\n\nLa carta cambia con la temporada. La información de precio y alérgenos de cada plato es\nla que declara la cocina y se actualiza en cada cambio de carta.",
+      "score": 0.6275
+    },
+    {
+      "chunk_id": "c_212d0d7f52",
+      "source": "alergenos.md",
+      "section": "Alérgenos > Cocina y controles",
+      "text": "Alérgenos > Cocina y controles\n\nLa cocina separa utensilios y superficies entre preparaciones con y sin gluten, y\ntrabaja con protocolo de limpieza entre platos. Cocinamos con aceite de girasol alto\noleico.",
+      "score": 0.6478
+    }
+  ],
+  "model_output": {
+    "answer": "¡Hola! El tiramisú de la casa contiene gluten, huevo y lácteos. Para alergias graves, indícalo al reservar y confirma con el personal de sala. ¡Un saludo!",
+    "citations": [
+      {
+        "claim": "El tiramisú contiene gluten, huevo y lácteos",
+        "chunk_id": "c_2294f8b550"
+      }
+    ],
+    "insufficient_context": false,
+    "confidence": 1.0
+  },
+  "validated": {
+    "answer": "¡Hola! El tiramisú de la casa contiene gluten, huevo y lácteos. Para alergias graves, indícalo al reservar y confirma con el personal de sala. ¡Un saludo!",
+    "insufficient": false,
+    "unsupported": false,
+    "removed_citations": 0,
+    "citations": [
+      {
+        "claim": "El tiramisú contiene gluten, huevo y lácteos",
+        "chunk_id": "c_2294f8b550"
+      }
+    ]
+  }
+}

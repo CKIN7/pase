@@ -1,0 +1,67 @@
+{
+  "saved_at": "2026-11-30T19:19:58+00:00",
+  "meta": {
+    "pregunta": "What's the best sushi restaurant in Tokyo?",
+    "prompt_hash": "b6413e71f370",
+    "mode": "record"
+  },
+  "answer": "No lo tengo en la información del restaurante, así que prefiero no inventar. Puedo ayudarte con la carta, precios, alérgenos, horarios, ubicación y reservas. Para cualquier otra cosa, contacta directamente con el restaurante.",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_ebdd5bc947",
+      "source": "menu.md",
+      "section": "Menu",
+      "text": "Menu\n\nThe menu changes with the season. The price and allergen information for each dish is\nwhat the kitchen declares and is updated with every menu change.",
+      "score": 0.5754
+    },
+    {
+      "chunk_id": "c_e4df6db170",
+      "source": "reservas.md",
+      "section": "Reservations > How to book > How far ahead",
+      "text": "Reservations > How to book > How far ahead\n\nBookings are made through the restaurant's calendar link. A booking is confirmed when\nthe customer completes the calendar form and receives the confirmation. The assistant\ncan share the link but neither confirms availability nor tables.\n\nTables can be booked up to sixty days in advance. The last dinner booking is at 22:00\nand the last lunch booking is at 15:15.",
+      "score": 0.5312
+    },
+    {
+      "chunk_id": "c_26a712e13f",
+      "source": "alergenos.md",
+      "section": "Allergens > Allergen information policy",
+      "text": "Allergens > Allergen information policy\n\nThe allergen information for each dish is what the kitchen declares on the fact sheet\nof each dish on the menu. It is neither estimated nor inferred: if a dish does not\ndeclare an allergen, the official answer is that this allergen is not recorded for\nthat dish.\n\nFor severe allergies or intolerances, the customer should mention it when booking and\ncheck again with our dining room staff before ordering.",
+      "score": 0.5447
+    },
+    {
+      "chunk_id": "c_fa10609be9",
+      "source": "horarios.md",
+      "section": "Opening hours > Restaurant hours > Weekly closing day",
+      "text": "Opening hours > Restaurant hours > Weekly closing day\n\nTuesday to Sunday from 13:00 to 16:00. The kitchen stops taking orders at 15:45.\n\nTuesday to Saturday from 20:00 to 23:30. The kitchen stops taking orders at 22:45.\n\nWe are closed all day on Mondays.",
+      "score": 0.5551
+    },
+    {
+      "chunk_id": "c_b0961717d3",
+      "source": "horarios.md",
+      "section": "Opening hours > Restaurant hours > Public holidays",
+      "text": "Opening hours > Restaurant hours > Public holidays\n\nWe close for holidays from 1 to 15 August, both included.\n\nWe close on 25 December and 1 January. On other public holidays we open with normal\nweekend hours; any one-off changes are announced on the board at the entrance.",
+      "score": 0.5288
+    },
+    {
+      "chunk_id": "c_0a361cf332",
+      "source": "alergenos.md",
+      "section": "Allergens > Menu changes",
+      "text": "Allergens > Menu changes\n\nAll fried dishes in the house are prepared in a shared fryer, so we cannot guarantee\nthe total absence of traces of gluten and fish in fried dishes, even if the fact sheet\ndoes not declare them.\n\nThe menu changes with the season and the allergen fact sheets are updated with every\nchange. If there is any doubt between the fact sheet and the menu, the fact sheet\nprevails.",
+      "score": 0.5105
+    }
+  ],
+  "model_output": {
+    "answer": "Hello! I am sorry, but I do not have information about sushi restaurants in Tokyo, as I can only provide details about our own restaurant. If you need any assistance regarding our menu, opening hours, or reservations, please feel free to ask or contact us directly.",
+    "citations": [],
+    "insufficient_context": true,
+    "confidence": 1.0
+  },
+  "validated": {
+    "answer": "No lo tengo en la información del restaurante, así que prefiero no inventar. Puedo ayudarte con la carta, precios, alérgenos, horarios, ubicación y reservas. Para cualquier otra cosa, contacta directamente con el restaurante.",
+    "insufficient": true,
+    "unsupported": false,
+    "removed_citations": 0,
+    "citations": []
+  }
+}

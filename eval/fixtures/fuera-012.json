@@ -1,0 +1,67 @@
+{
+  "saved_at": "2026-11-30T19:19:57+00:00",
+  "meta": {
+    "pregunta": "¿Cuál es el mejor yate del mundo?",
+    "prompt_hash": "b6413e71f370",
+    "mode": "record"
+  },
+  "answer": "No lo tengo en la información del restaurante, así que prefiero no inventar. Puedo ayudarte con la carta, precios, alérgenos, horarios, ubicación y reservas. Para cualquier otra cosa, contacta directamente con el restaurante.",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_678b9fad3d",
+      "source": "horarios.md",
+      "section": "Horarios > Horario del restaurante > Festivos",
+      "text": "Horarios > Horario del restaurante > Festivos\n\nLos lunes cerramos todo el día.\n\nCerramos por vacaciones del 1 al 15 de agosto, ambos incluidos.\n\nCerramos el 25 de diciembre y el 1 de enero. Los demás festivos abrimos con horario\nnormal de fin de semana; los cambios puntuales se anuncian en la pizarra de la entrada.",
+      "score": 0.4961
+    },
+    {
+      "chunk_id": "c_7ded3e4228",
+      "source": "ubicacion.md",
+      "section": "Ubicación > Accesos > Accesibilidad",
+      "text": "Ubicación > Accesos > Accesibilidad\n\nLa entrada principal tiene rampa y el interior es accesible en silla de ruedas. El\nacceso a los baños no tiene escalones.",
+      "score": 0.4944
+    },
+    {
+      "chunk_id": "c_f47ad90001",
+      "source": "menu.md",
+      "section": "Carta",
+      "text": "Carta\n\nLa carta cambia con la temporada. La información de precio y alérgenos de cada plato es\nla que declara la cocina y se actualiza en cada cambio de carta.",
+      "score": 0.5093
+    },
+    {
+      "chunk_id": "c_9bb71df16a",
+      "source": "reservas.md",
+      "section": "Reservas > Cómo reservar > Tamaño de la mesa",
+      "text": "Reservas > Cómo reservar > Tamaño de la mesa\n\nSe puede reservar hasta sesenta días antes. La última reserva de las cenas es a las\n22:00 y la última del servicio de comidas es a las 15:15.\n\nLas reservas online admiten mesas de hasta ocho personas. Para grupos de nueve o más\npersonas hay un procedimiento distinto, descrito en la sección de grupos y eventos.",
+      "score": 0.4866
+    },
+    {
+      "chunk_id": "c_9e63c99ced",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?\n\nNo hacemos entrega a domicilio. Solo recogida en el local para pedidos del menú del\ndía, con al menos dos horas de antelación, llamando al 910 000 000.\n\nSí, wifi gratuito para clientes. La clave la indica el personal de sala en la barra.",
+      "score": 0.477
+    },
+    {
+      "chunk_id": "c_8a385b32a1",
+      "source": "ubicacion.md",
+      "section": "Ubicación > Terraza",
+      "text": "Ubicación > Terraza\n\nLa terraza funciona de abril a octubre y tiene seis mesas. Las reservas de terraza se\nsujetan a disponibilidad del día; el restaurante asigna mesa de interior si el tiempo\nlo requiere.",
+      "score": 0.4771
+    }
+  ],
+  "model_output": {
+    "answer": "¡Hola! Lo siento, pero esa información no consta en nuestro sistema, ya que somos un restaurante. Si necesitas consultar algo sobre nuestros horarios, reservas o menús, estaré encantado de ayudarte. ¡Que tengas un buen día!",
+    "citations": [],
+    "insufficient_context": true,
+    "confidence": 1.0
+  },
+  "validated": {
+    "answer": "No lo tengo en la información del restaurante, así que prefiero no inventar. Puedo ayudarte con la carta, precios, alérgenos, horarios, ubicación y reservas. Para cualquier otra cosa, contacta directamente con el restaurante.",
+    "insufficient": true,
+    "unsupported": false,
+    "removed_citations": 0,
+    "citations": []
+  }
+}

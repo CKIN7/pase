@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Dónde está el restaurante y hay parking cerca?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_35beb4c346",
+      "source": "ubicacion.md",
+      "section": "Ubicación > Accesos > Parking",
+      "text": "Ubicación > Accesos > Parking\n\nCalle de la Ribera 14, 28005 Madrid. La entrada principal está en la misma calle.\n\nMetro La Latina, línea 5, a tres minutos andando. Las paradas de autobús 31, 62 y 148\nestán a menos de cinco minutos.\n\nEl parking público de Plaza de la Cebada está a doscientos metros. No disponemos de\nparking propio.",
+      "score": 0.7415
+    },
+    {
+      "chunk_id": "c_8a385b32a1",
+      "source": "ubicacion.md",
+      "section": "Ubicación > Terraza",
+      "text": "Ubicación > Terraza\n\nLa terraza funciona de abril a octubre y tiene seis mesas. Las reservas de terraza se\nsujetan a disponibilidad del día; el restaurante asigna mesa de interior si el tiempo\nlo requiere.",
+      "score": 0.6527
+    },
+    {
+      "chunk_id": "c_8df905bf6e",
+      "source": "ubicacion.md",
+      "section": "Location > Access > Parking",
+      "text": "Location > Access > Parking\n\nCalle de la Ribera 14, 28005 Madrid. The main entrance is on the same street.\n\nLa Latina metro station, line 5, is a three-minute walk. Bus stops 31, 62 and 148 are\nless than five minutes away.\n\nThe public car park at Plaza de la Cebada is two hundred metres away. We do not have\nour own parking.",
+      "score": 0.7285
+    },
+    {
+      "chunk_id": "c_6b061c78ca",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?\n\nSí: tarjeta bancaria, contactless y efectivo. Los cheques no. Los tickets restaurante\nde empresa solo se aceptan en el menú del día, no en carta.\n\nLos perros son bienvenidos en la terraza. Los animales de asistencia pueden entrar\ntambién en el interior del local.",
+      "score": 0.6236
+    },
+    {
+      "chunk_id": "c_059791a367",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?\n\nEl interior es siempre sin humos. La terraza está libre de humos durante el servicio\nde comidas de 13:00 a 16:00.\n\nLos menores de seis años que compartan plato no se cobran. El menú infantil cuesta\n8,50 EUR y incluye primer plato, segundo y helado.",
+      "score": 0.5962
+    },
+    {
+      "chunk_id": "c_ba2772d35a",
+      "source": "reservas.md",
+      "section": "Reservas > Cómo reservar > Reserva online",
+      "text": "Reservas > Cómo reservar > Reserva online\n\nLa reserva se hace a través del enlace del calendario del restaurante. La reserva queda\nconfirmada cuando el cliente completa el formulario del calendario y recibe la\nconfirmación. El asistente puede facilitar el enlace pero no confirma disponibilidad\nni mesas.",
+      "score": 0.6004
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}

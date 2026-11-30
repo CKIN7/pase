@@ -1,0 +1,67 @@
+{
+  "saved_at": "2026-11-30T19:19:56+00:00",
+  "meta": {
+    "pregunta": "¿Me recomiendas un buen hotel en Madrid?",
+    "prompt_hash": "b6413e71f370",
+    "mode": "record"
+  },
+  "answer": "No lo tengo en la información del restaurante, así que prefiero no inventar. Puedo ayudarte con la carta, precios, alérgenos, horarios, ubicación y reservas. Para cualquier otra cosa, contacta directamente con el restaurante.",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_35beb4c346",
+      "source": "ubicacion.md",
+      "section": "Ubicación > Accesos > Parking",
+      "text": "Ubicación > Accesos > Parking\n\nCalle de la Ribera 14, 28005 Madrid. La entrada principal está en la misma calle.\n\nMetro La Latina, línea 5, a tres minutos andando. Las paradas de autobús 31, 62 y 148\nestán a menos de cinco minutos.\n\nEl parking público de Plaza de la Cebada está a doscientos metros. No disponemos de\nparking propio.",
+      "score": 0.604
+    },
+    {
+      "chunk_id": "c_8df905bf6e",
+      "source": "ubicacion.md",
+      "section": "Location > Access > Parking",
+      "text": "Location > Access > Parking\n\nCalle de la Ribera 14, 28005 Madrid. The main entrance is on the same street.\n\nLa Latina metro station, line 5, is a three-minute walk. Bus stops 31, 62 and 148 are\nless than five minutes away.\n\nThe public car park at Plaza de la Cebada is two hundred metres away. We do not have\nour own parking.",
+      "score": 0.6156
+    },
+    {
+      "chunk_id": "c_be47e2bf5c",
+      "source": "alergenos.md",
+      "section": "Alérgenos > Política de información sobre alérgenos",
+      "text": "Alérgenos > Política de información sobre alérgenos\n\nLa información de alérgenos de cada plato es la que declara la cocina en la ficha de\ncada plato de la carta. No se estima ni se deduce: si un plato no declara un alérgeno,\nla respuesta oficial es que ese alérgeno no consta para ese plato.\n\nPara alergias graves o intolerancias, el cliente debe indicarlo al reservar y\nconsultarlo de nuevo con el personal de sala antes de pedir.",
+      "score": 0.5338
+    },
+    {
+      "chunk_id": "c_6b061c78ca",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?\n\nSí: tarjeta bancaria, contactless y efectivo. Los cheques no. Los tickets restaurante\nde empresa solo se aceptan en el menú del día, no en carta.\n\nLos perros son bienvenidos en la terraza. Los animales de asistencia pueden entrar\ntambién en el interior del local.",
+      "score": 0.5398
+    },
+    {
+      "chunk_id": "c_7ded3e4228",
+      "source": "ubicacion.md",
+      "section": "Ubicación > Accesos > Accesibilidad",
+      "text": "Ubicación > Accesos > Accesibilidad\n\nLa entrada principal tiene rampa y el interior es accesible en silla de ruedas. El\nacceso a los baños no tiene escalones.",
+      "score": 0.5433
+    },
+    {
+      "chunk_id": "c_f47ad90001",
+      "source": "menu.md",
+      "section": "Carta",
+      "text": "Carta\n\nLa carta cambia con la temporada. La información de precio y alérgenos de cada plato es\nla que declara la cocina y se actualiza en cada cambio de carta.",
+      "score": 0.5489
+    }
+  ],
+  "model_output": {
+    "answer": "¡Hola! Lo siento, pero en este momento no dispongo de información sobre hoteles en Madrid. Si necesitas cualquier otra consulta sobre nuestro restaurante, estaré encantado de ayudarte.",
+    "citations": [],
+    "insufficient_context": true,
+    "confidence": 1.0
+  },
+  "validated": {
+    "answer": "No lo tengo en la información del restaurante, así que prefiero no inventar. Puedo ayudarte con la carta, precios, alérgenos, horarios, ubicación y reservas. Para cualquier otra cosa, contacta directamente con el restaurante.",
+    "insufficient": true,
+    "unsupported": false,
+    "removed_citations": 0,
+    "citations": []
+  }
+}
