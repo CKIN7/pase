@@ -30,6 +30,7 @@ class BookingSession:
     booking_time: time | None = None
     name: str | None = None
     contact: str | None = None
+    handoff_reason: str | None = None
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def with_updates(self, **changes: Any) -> BookingSession:

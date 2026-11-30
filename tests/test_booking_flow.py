@@ -1,6 +1,7 @@
 """La máquina de reserva y su flujo completo (con fakes de extractor y agenda)."""
 
 from datetime import date, time
+from pathlib import Path
 
 import pytest
 
@@ -275,3 +276,56 @@ async def test_rule_violation_blocks_the_slot_and_explains() -> None:
     assert "22:00" in reply.text
     session = store.load("demo", "sess10")
     assert session.booking_time is None  # el valor inválido no entró
+
+
+# ------------------------------------------------- handoff con contacto del corpus
+
+
+def test_group_handoff_contact_matches_corpus() -> None:
+    from app.core.booking import handoff
+
+    corpus = Path(__file__).resolve().parents[1] / "corpus" / "es" / "grupos-y-eventos.md"
+    text = corpus.read_text(encoding="utf-8")
+    info = handoff.group_size()
+
+    # El contacto del registro sigue vivo en el corpus (fuente de verdad).
+    assert handoff.GROUP_EMAIL in text
+    flat = " ".join(text.split())
+    assert "nueve a veinte personas" in flat
+    assert "cuarenta y ocho horas de antelación" in flat
+    assert handoff.GROUP_EMAIL in info.message
+    assert info.contact_url == "mailto:" + handoff.GROUP_EMAIL
+
+
+def test_private_event_handoff_matches_corpus() -> None:
+    from app.core.booking import handoff
+
+    corpus = Path(__file__).resolve().parents[1] / "corpus" / "es" / "grupos-y-eventos.md"
+    text = corpus.read_text(encoding="utf-8")
+    info = handoff.private_event()
+
+    assert handoff.EVENTS_EMAIL in text
+    assert "cuarenta personas" in text
+    assert info.contact_url == "mailto:" + handoff.EVENTS_EMAIL
+
+
+@pytest.mark.asyncio
+async def test_party_over_twenty_handoffs_to_private_event() -> None:
+    flow = _flow([SlotUpdates(party_size=25)])
+
+    reply = await flow.handle("sess1", "celebración para 25 personas")
+
+    assert reply.wants_handoff
+    assert reply.handoff == "private_event"
+    assert "cuarenta personas" in reply.text
+
+
+@pytest.mark.asyncio
+async def test_group_nine_to_twenty_handoffs_to_group_menu() -> None:
+    flow = _flow([SlotUpdates(party_size=12)])
+
+    reply = await flow.handle("sess1", "mesa para 12")
+
+    assert reply.wants_handoff
+    assert reply.handoff == "group_size"
+    assert "48 horas" in reply.text

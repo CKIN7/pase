@@ -14,9 +14,10 @@ from typing import Protocol
 
 import structlog
 
+from app.core.booking import handoff as handoff_registry
 from app.core.booking import machine, rules
 from app.core.booking.domain import BookingSession, BookingState
-from app.core.booking.machine import GROUP_HANDOFF_NOTE, SlotUpdates
+from app.core.booking.machine import SlotUpdates
 from app.core.ports.booking_store import BookingSessionStore
 from app.core.ports.scheduling import BookingRequest, SchedulingProvider
 
@@ -93,8 +94,13 @@ class BookingFlow:
         else:
             session = stored
             if session.state == BookingState.HANDOFF:
+                info = (
+                    handoff_registry.private_event()
+                    if session.handoff_reason == "private_event"
+                    else handoff_registry.group_size()
+                )
                 return BookingReply(
-                    text=GROUP_HANDOFF_NOTE, handoff="group_size", state=BookingState.HANDOFF
+                    text=info.message, handoff=info.reason, state=BookingState.HANDOFF
                 )
             if session.state == BookingState.CONFIRMING:
                 if _confirmation(text):
@@ -125,7 +131,9 @@ class BookingFlow:
 
         if outcome.handoff is not None:
             return BookingReply(
-                text=outcome.handoff, handoff="group_size", state=outcome.session.state
+                text=outcome.handoff,
+                handoff=outcome.handoff_reason,
+                state=outcome.session.state,
             )
 
         if outcome.ready_for_link:

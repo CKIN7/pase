@@ -27,7 +27,8 @@ ROUTER_PROMPT_VERSION = "v1.md"
 
 # Palabras con señal fuerte de intención de reserva. En español e inglés.
 _BOOKING_RE = re.compile(
-    r"\b(reserv\w+|mesa|book\w*|table|reservation\w*|cancel\w*)\b",
+    r"\b(reserv\w+|mesa|book\w*|table|reservation\w*|cancel\w*"
+    r"|evento\w*|boda\w*|banquete\w*|celebraci\w*|catering)\b",
     re.IGNORECASE,
 )
 # «¿se puede reservar...?», «¿hacen falta reservas...?» — información, no acción.

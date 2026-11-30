@@ -14,6 +14,7 @@ from uuid import uuid4
 import structlog
 
 from app.config import Settings
+from app.core.booking import handoff as handoff_registry
 from app.core.booking.flow import BookingFlow
 from app.core.citations.validator import NO_CONSTA, ValidatedAnswer, validate_answer
 from app.core.contracts import (
@@ -149,10 +150,15 @@ class Orchestrator:
                         url=reply.link,
                     )
                 if reply.wants_handoff:
+                    info = (
+                        handoff_registry.private_event()
+                        if reply.handoff == "private_event"
+                        else handoff_registry.group_size()
+                    )
                     yield HandoffEvent(
-                        reason=reply.handoff or "booking",
-                        contact_label="hablar con una persona del restaurante",
-                        contact_url=None,
+                        reason=reply.handoff or info.reason,
+                        contact_label=info.contact_label,
+                        contact_url=info.contact_url,
                     )
                 yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
                 log.info("turn.booking", trace_id=trace_id, state=reply.state.value)
@@ -162,10 +168,12 @@ class Orchestrator:
             if self.router is not None:
                 intent = await self.router.classify(inbound.text, inbound.locale)
                 if intent.intent == "complaint":
+                    info = handoff_registry.complaint()
+                    yield TokenEvent(text=info.message)
                     yield HandoffEvent(
-                        reason="complaint",
-                        contact_label="hablar con una persona del restaurante",
-                        contact_url=None,
+                        reason=info.reason,
+                        contact_label=info.contact_label,
+                        contact_url=info.contact_url,
                     )
                     yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
                     log.info("turn.handoff", trace_id=trace_id, reason="complaint")

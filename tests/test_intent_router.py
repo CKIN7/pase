@@ -227,3 +227,11 @@ async def test_active_booking_session_keeps_the_flow_without_keywords() -> None:
         f"debería pedir el contacto, no responder no-consta: {text}"
     )
     assert store.session.name == "Testeo Local"
+
+
+async def test_fallback_event_words_go_to_booking_flow() -> None:
+    router = IntentRouter(llm=None)
+
+    decision = await router.classify("quiero organizar una boda para 60 invitados", "es")
+
+    assert decision.intent == "booking"

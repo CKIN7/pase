@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, time
 
+from app.core.booking import handoff as handoff_registry
 from app.core.booking import params
 from app.core.booking.domain import BookingSession, BookingState
 
@@ -50,7 +51,8 @@ class MachineOutcome:
     session: BookingSession
     ask: str | None = None  # pregunta del siguiente dato que falta
     summary: str | None = None  # resumen antes de confirmar
-    handoff: str | None = None  # razón de derivación, si toca
+    handoff: str | None = None  # mensaje de derivación, si toca
+    handoff_reason: str | None = None  # tipo de derivación
     ready_for_link: bool = False
 
 
@@ -90,9 +92,16 @@ def advance(session: BookingSession, updates: SlotUpdates) -> MachineOutcome:
     working = session.with_updates(state=BookingState.COLLECTING, **updates.non_empty())
 
     if working.party_size is not None and working.party_size >= params.GROUP_MIN_SIZE:
+        # 9-20: menú cerrado de grupos (corpus). 21+: evento privado (salón).
+        info = (
+            handoff_registry.private_event()
+            if working.party_size > 20
+            else handoff_registry.group_size()
+        )
         return MachineOutcome(
-            session=working.with_updates(state=BookingState.HANDOFF),
-            handoff=GROUP_HANDOFF_NOTE,
+            session=working.with_updates(state=BookingState.HANDOFF, handoff_reason=info.reason),
+            handoff=info.message,
+            handoff_reason=info.reason,
         )
 
     missing = _missing_slot(working)
