@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Aceptáis tickets restaurante de empresa?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_6b061c78ca",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?\n\nSí: tarjeta bancaria, contactless y efectivo. Los cheques no. Los tickets restaurante\nde empresa solo se aceptan en el menú del día, no en carta.\n\nLos perros son bienvenidos en la terraza. Los animales de asistencia pueden entrar\ntambién en el interior del local.",
+      "score": 0.7721
+    },
+    {
+      "chunk_id": "c_ed1b61123a",
+      "source": "grupos-y-eventos.md",
+      "section": "Grupos y eventos > Grupos > Grupos grandes",
+      "text": "Grupos y eventos > Grupos > Grupos grandes\n\nLas reservas online admiten hasta ocho personas por mesa. Para grupos de nueve a\nveinte personas se ofrece un menú cerrado con cuarenta y ocho horas de antelación,\nllamando al 910 000 000 o por correo a hola@lacazueladecarmen.example. El asistente\nderiva estos grupos a una persona del restaurante.",
+      "score": 0.6499
+    },
+    {
+      "chunk_id": "c_5528da5697",
+      "source": "horarios.md",
+      "section": "Horarios > Horario del restaurante > Cenas",
+      "text": "Horarios > Horario del restaurante > Cenas\n\nDe martes a domingo de 13:00 a 16:00. La cocina deja de tomar comandas a las 15:45.\n\nDe martes a sábado de 20:00 a 23:30. La cocina deja de tomar comandas a las 22:45.",
+      "score": 0.6317
+    },
+    {
+      "chunk_id": "c_ba2772d35a",
+      "source": "reservas.md",
+      "section": "Reservas > Cómo reservar > Reserva online",
+      "text": "Reservas > Cómo reservar > Reserva online\n\nLa reserva se hace a través del enlace del calendario del restaurante. La reserva queda\nconfirmada cuando el cliente completa el formulario del calendario y recibe la\nconfirmación. El asistente puede facilitar el enlace pero no confirma disponibilidad\nni mesas.",
+      "score": 0.6358
+    },
+    {
+      "chunk_id": "c_678b9fad3d",
+      "source": "horarios.md",
+      "section": "Horarios > Horario del restaurante > Festivos",
+      "text": "Horarios > Horario del restaurante > Festivos\n\nLos lunes cerramos todo el día.\n\nCerramos por vacaciones del 1 al 15 de agosto, ambos incluidos.\n\nCerramos el 25 de diciembre y el 1 de enero. Los demás festivos abrimos con horario\nnormal de fin de semana; los cambios puntuales se anuncian en la pizarra de la entrada.",
+      "score": 0.6262
+    },
+    {
+      "chunk_id": "c_8a385b32a1",
+      "source": "ubicacion.md",
+      "section": "Ubicación > Terraza",
+      "text": "Ubicación > Terraza\n\nLa terraza funciona de abril a octubre y tiene seis mesas. Las reservas de terraza se\nsujetan a disponibilidad del día; el restaurante asigna mesa de interior si el tiempo\nlo requiere.",
+      "score": 0.6227
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}

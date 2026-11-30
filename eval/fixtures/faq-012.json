@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Tenéis wifi para clientes?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_9e63c99ced",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?\n\nNo hacemos entrega a domicilio. Solo recogida en el local para pedidos del menú del\ndía, con al menos dos horas de antelación, llamando al 910 000 000.\n\nSí, wifi gratuito para clientes. La clave la indica el personal de sala en la barra.",
+      "score": 0.8066
+    },
+    {
+      "chunk_id": "c_6b061c78ca",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?\n\nSí: tarjeta bancaria, contactless y efectivo. Los cheques no. Los tickets restaurante\nde empresa solo se aceptan en el menú del día, no en carta.\n\nLos perros son bienvenidos en la terraza. Los animales de asistencia pueden entrar\ntambién en el interior del local.",
+      "score": 0.639
+    },
+    {
+      "chunk_id": "c_4b0ecc8e70",
+      "source": "faq.md",
+      "section": "Frequently asked questions > Common customer questions > Do you charge for children?",
+      "text": "Frequently asked questions > Common customer questions > Do you charge for children?\n\nYes, free wifi for guests. The password is given by our staff at the bar.\n\nThe inside is always smoke-free. The terrace is smoke-free during lunch service from\n13:00 to 16:00.\n\nChildren under six sharing dishes are not charged. The children's menu costs 8.50 EUR\nand includes a starter, a main course and ice cream.",
+      "score": 0.679
+    },
+    {
+      "chunk_id": "c_059791a367",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Cobráis a los niños?\n\nEl interior es siempre sin humos. La terraza está libre de humos durante el servicio\nde comidas de 13:00 a 16:00.\n\nLos menores de seis años que compartan plato no se cobran. El menú infantil cuesta\n8,50 EUR y incluye primer plato, segundo y helado.",
+      "score": 0.6163
+    },
+    {
+      "chunk_id": "c_b1b2ca1366",
+      "source": "reservas.md",
+      "section": "Reservas > Política de cancelación > No-shows",
+      "text": "Reservas > Política de cancelación > No-shows\n\nSe puede cancelar o modificar con al menos tres horas de antelación desde el enlace de\nconfirmación de la reserva. Después de ese plazo, hay que llamar al restaurante.\n\nAvisamos con cortesía, pero los no-shows repetidos pueden llevarnos a pedir una\nconfirmación adicional para futuras reservas.",
+      "score": 0.6132
+    },
+    {
+      "chunk_id": "c_c3d737bc3d",
+      "source": "grupos-y-eventos.md",
+      "section": "Grupos y eventos > Eventos privados > Salón privado",
+      "text": "Grupos y eventos > Eventos privados > Salón privado\n\nEl menú cerrado de grupos tiene tres precios: 25,00 EUR, 32,00 EUR y 40,00 EUR por\npersona, según los segundos elegidos. Bebidas aparte.\n\nDisponemos de un salón para eventos privados de hasta cuarenta personas. Los\npresupuestos se preparan a medida por correo electrónico a\neventos@lacazueladecarmen.example indicando fecha aproximada y número de invitados.",
+      "score": 0.6107
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}

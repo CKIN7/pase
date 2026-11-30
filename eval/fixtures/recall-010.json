@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Cómo cancelo una reserva?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_b1b2ca1366",
+      "source": "reservas.md",
+      "section": "Reservas > Política de cancelación > No-shows",
+      "text": "Reservas > Política de cancelación > No-shows\n\nSe puede cancelar o modificar con al menos tres horas de antelación desde el enlace de\nconfirmación de la reserva. Después de ese plazo, hay que llamar al restaurante.\n\nAvisamos con cortesía, pero los no-shows repetidos pueden llevarnos a pedir una\nconfirmación adicional para futuras reservas.",
+      "score": 0.7014
+    },
+    {
+      "chunk_id": "c_ba2772d35a",
+      "source": "reservas.md",
+      "section": "Reservas > Cómo reservar > Reserva online",
+      "text": "Reservas > Cómo reservar > Reserva online\n\nLa reserva se hace a través del enlace del calendario del restaurante. La reserva queda\nconfirmada cuando el cliente completa el formulario del calendario y recibe la\nconfirmación. El asistente puede facilitar el enlace pero no confirma disponibilidad\nni mesas.",
+      "score": 0.656
+    },
+    {
+      "chunk_id": "c_9bb71df16a",
+      "source": "reservas.md",
+      "section": "Reservas > Cómo reservar > Tamaño de la mesa",
+      "text": "Reservas > Cómo reservar > Tamaño de la mesa\n\nSe puede reservar hasta sesenta días antes. La última reserva de las cenas es a las\n22:00 y la última del servicio de comidas es a las 15:15.\n\nLas reservas online admiten mesas de hasta ocho personas. Para grupos de nueve o más\npersonas hay un procedimiento distinto, descrito en la sección de grupos y eventos.",
+      "score": 0.6152
+    },
+    {
+      "chunk_id": "c_ed1b61123a",
+      "source": "grupos-y-eventos.md",
+      "section": "Grupos y eventos > Grupos > Grupos grandes",
+      "text": "Grupos y eventos > Grupos > Grupos grandes\n\nLas reservas online admiten hasta ocho personas por mesa. Para grupos de nueve a\nveinte personas se ofrece un menú cerrado con cuarenta y ocho horas de antelación,\nllamando al 910 000 000 o por correo a hola@lacazueladecarmen.example. El asistente\nderiva estos grupos a una persona del restaurante.",
+      "score": 0.619
+    },
+    {
+      "chunk_id": "c_d048f11847",
+      "source": "alergenos.md",
+      "section": "Alérgenos > Cambios de carta",
+      "text": "Alérgenos > Cambios de carta\n\nTodas las frituras de la casa se preparan en una freidora compartida, por lo que no\npodemos garantizar la ausencia total de trazas de gluten y pescado en platos fritos,\naunque la ficha del plato no los declare.\n\nLa carta cambia con la temporada y las fichas de alérgenos se actualizan con cada\ncambio. Ante cualquier duda entre la ficha y la carta, prevalece la ficha.",
+      "score": 0.5817
+    },
+    {
+      "chunk_id": "c_0e1e1ec311",
+      "source": "reservas.md",
+      "section": "Reservations > Cancellation policy > Cancel or change",
+      "text": "Reservations > Cancellation policy > Cancel or change\n\nOnline bookings allow tables of up to eight people. For groups of nine or more there\nis a different procedure, described in the groups and events section.\n\nYou can cancel or change your booking up to three hours before, using the booking\nconfirmation link. After that time, please call the restaurant.",
+      "score": 0.6715
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}

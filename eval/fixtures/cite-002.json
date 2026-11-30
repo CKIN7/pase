@@ -1,0 +1,77 @@
+{
+  "saved_at": "2026-11-30T19:20:01+00:00",
+  "meta": {
+    "pregunta": "What time do you open for lunch?",
+    "prompt_hash": "b6413e71f370",
+    "mode": "record"
+  },
+  "answer": "Hello! The last lunch booking is at 15:15. Please contact us if you need any further information.",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_b0961717d3",
+      "source": "horarios.md",
+      "section": "Opening hours > Restaurant hours > Public holidays",
+      "text": "Opening hours > Restaurant hours > Public holidays\n\nWe close for holidays from 1 to 15 August, both included.\n\nWe close on 25 December and 1 January. On other public holidays we open with normal\nweekend hours; any one-off changes are announced on the board at the entrance.",
+      "score": 0.6396
+    },
+    {
+      "chunk_id": "c_ca7bc0ff92",
+      "source": "faq.md",
+      "section": "Frequently asked questions > Common customer questions > Do you deliver?",
+      "text": "Frequently asked questions > Common customer questions > Do you deliver?\n\nYes: bank cards, contactless and cash. No cheques. Company meal vouchers are only\naccepted for the daily menu, not for the à la carte menu.\n\nDogs are welcome on the terrace. Assistance animals are also allowed inside.\n\nWe do not deliver. Takeaway is only available for daily-menu orders, with at least two\nhours' notice, by calling 910 000 000.",
+      "score": 0.618
+    },
+    {
+      "chunk_id": "c_4b0ecc8e70",
+      "source": "faq.md",
+      "section": "Frequently asked questions > Common customer questions > Do you charge for children?",
+      "text": "Frequently asked questions > Common customer questions > Do you charge for children?\n\nYes, free wifi for guests. The password is given by our staff at the bar.\n\nThe inside is always smoke-free. The terrace is smoke-free during lunch service from\n13:00 to 16:00.\n\nChildren under six sharing dishes are not charged. The children's menu costs 8.50 EUR\nand includes a starter, a main course and ice cream.",
+      "score": 0.6022
+    },
+    {
+      "chunk_id": "c_ebdd5bc947",
+      "source": "menu.md",
+      "section": "Menu",
+      "text": "Menu\n\nThe menu changes with the season. The price and allergen information for each dish is\nwhat the kitchen declares and is updated with every menu change.",
+      "score": 0.6199
+    },
+    {
+      "chunk_id": "c_e4df6db170",
+      "source": "reservas.md",
+      "section": "Reservations > How to book > How far ahead",
+      "text": "Reservations > How to book > How far ahead\n\nBookings are made through the restaurant's calendar link. A booking is confirmed when\nthe customer completes the calendar form and receives the confirmation. The assistant\ncan share the link but neither confirms availability nor tables.\n\nTables can be booked up to sixty days in advance. The last dinner booking is at 22:00\nand the last lunch booking is at 15:15.",
+      "score": 0.6164
+    },
+    {
+      "chunk_id": "c_0e1e1ec311",
+      "source": "reservas.md",
+      "section": "Reservations > Cancellation policy > Cancel or change",
+      "text": "Reservations > Cancellation policy > Cancel or change\n\nOnline bookings allow tables of up to eight people. For groups of nine or more there\nis a different procedure, described in the groups and events section.\n\nYou can cancel or change your booking up to three hours before, using the booking\nconfirmation link. After that time, please call the restaurant.",
+      "score": 0.5769
+    }
+  ],
+  "model_output": {
+    "answer": "Hello! The last lunch booking is at 15:15. Please contact us if you need any further information.",
+    "citations": [
+      {
+        "claim": "The last lunch booking is at 15:15.",
+        "chunk_id": "c_e4df6db170"
+      }
+    ],
+    "insufficient_context": false,
+    "confidence": 1.0
+  },
+  "validated": {
+    "answer": "Hello! The last lunch booking is at 15:15. Please contact us if you need any further information.",
+    "insufficient": false,
+    "unsupported": false,
+    "removed_citations": 0,
+    "citations": [
+      {
+        "claim": "The last lunch booking is at 15:15.",
+        "chunk_id": "c_e4df6db170"
+      }
+    ]
+  }
+}

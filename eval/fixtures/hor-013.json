@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Estáis cerrados algún día de agosto?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_678b9fad3d",
+      "source": "horarios.md",
+      "section": "Horarios > Horario del restaurante > Festivos",
+      "text": "Horarios > Horario del restaurante > Festivos\n\nLos lunes cerramos todo el día.\n\nCerramos por vacaciones del 1 al 15 de agosto, ambos incluidos.\n\nCerramos el 25 de diciembre y el 1 de enero. Los demás festivos abrimos con horario\nnormal de fin de semana; los cambios puntuales se anuncian en la pizarra de la entrada.",
+      "score": 0.7485
+    },
+    {
+      "chunk_id": "c_9e63c99ced",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?\n\nNo hacemos entrega a domicilio. Solo recogida en el local para pedidos del menú del\ndía, con al menos dos horas de antelación, llamando al 910 000 000.\n\nSí, wifi gratuito para clientes. La clave la indica el personal de sala en la barra.",
+      "score": 0.6159
+    },
+    {
+      "chunk_id": "c_5528da5697",
+      "source": "horarios.md",
+      "section": "Horarios > Horario del restaurante > Cenas",
+      "text": "Horarios > Horario del restaurante > Cenas\n\nDe martes a domingo de 13:00 a 16:00. La cocina deja de tomar comandas a las 15:45.\n\nDe martes a sábado de 20:00 a 23:30. La cocina deja de tomar comandas a las 22:45.",
+      "score": 0.6448
+    },
+    {
+      "chunk_id": "c_6b061c78ca",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Se puede ir con perros?\n\nSí: tarjeta bancaria, contactless y efectivo. Los cheques no. Los tickets restaurante\nde empresa solo se aceptan en el menú del día, no en carta.\n\nLos perros son bienvenidos en la terraza. Los animales de asistencia pueden entrar\ntambién en el interior del local.",
+      "score": 0.6026
+    },
+    {
+      "chunk_id": "c_1aee5fac62",
+      "source": "menu.md",
+      "section": "Carta > Menú del día > Menú del día",
+      "text": "Carta > Menú del día > Menú del día\n\nPrimer plato, segundo plato, postre o café y pan incluido. Disponible de martes a\nviernes de 13:00 a 16:00. No aplicable en festivos, en sábado ni en mesas de más de\nocho personas.",
+      "score": 0.594
+    },
+    {
+      "chunk_id": "c_8a385b32a1",
+      "source": "ubicacion.md",
+      "section": "Ubicación > Terraza",
+      "text": "Ubicación > Terraza\n\nLa terraza funciona de abril a octubre y tiene seis mesas. Las reservas de terraza se\nsujetan a disponibilidad del día; el restaurante asigna mesa de interior si el tiempo\nlo requiere.",
+      "score": 0.5907
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}

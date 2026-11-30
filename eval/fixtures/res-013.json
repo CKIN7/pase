@@ -1,0 +1,55 @@
+{
+  "saved_at": "2026-11-30T19:21:01+00:00",
+  "meta": {
+    "pregunta": "¿Con cuánta antelación puedo cancelar?",
+    "mode": "auto"
+  },
+  "answer": "",
+  "below_threshold": false,
+  "chunks": [
+    {
+      "chunk_id": "c_b1b2ca1366",
+      "source": "reservas.md",
+      "section": "Reservas > Política de cancelación > No-shows",
+      "text": "Reservas > Política de cancelación > No-shows\n\nSe puede cancelar o modificar con al menos tres horas de antelación desde el enlace de\nconfirmación de la reserva. Después de ese plazo, hay que llamar al restaurante.\n\nAvisamos con cortesía, pero los no-shows repetidos pueden llevarnos a pedir una\nconfirmación adicional para futuras reservas.",
+      "score": 0.7322
+    },
+    {
+      "chunk_id": "c_fa566e2c64",
+      "source": "grupos-y-eventos.md",
+      "section": "Grupos y eventos > Eventos privados > Celebraciones",
+      "text": "Grupos y eventos > Eventos privados > Celebraciones\n\nPara cumpleaños y celebraciones podemos preparar tarta personalizada con cuarenta y\nocho horas de antelación, por 6,00 EUR por persona.",
+      "score": 0.6074
+    },
+    {
+      "chunk_id": "c_ed1b61123a",
+      "source": "grupos-y-eventos.md",
+      "section": "Grupos y eventos > Grupos > Grupos grandes",
+      "text": "Grupos y eventos > Grupos > Grupos grandes\n\nLas reservas online admiten hasta ocho personas por mesa. Para grupos de nueve a\nveinte personas se ofrece un menú cerrado con cuarenta y ocho horas de antelación,\nllamando al 910 000 000 o por correo a hola@lacazueladecarmen.example. El asistente\nderiva estos grupos a una persona del restaurante.",
+      "score": 0.6081
+    },
+    {
+      "chunk_id": "c_f5557b49df",
+      "source": "menu.md",
+      "section": "Carta > Menú degustación > Menú degustación Carmen",
+      "text": "Carta > Menú degustación > Menú degustación Carmen\n\nSeis pases de temporada. Mínimo dos personas y reserva con veinticuatro horas de\nantelación. El maridaje de vinos es opcional y cuesta 18,00 EUR por persona. Las\nbebidas no incluidas en el maridaje se cobran aparte.",
+      "score": 0.5905
+    },
+    {
+      "chunk_id": "c_9e63c99ced",
+      "source": "faq.md",
+      "section": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?",
+      "text": "Preguntas frecuentes > Dudas comunes de los clientes > ¿Tenéis wifi?\n\nNo hacemos entrega a domicilio. Solo recogida en el local para pedidos del menú del\ndía, con al menos dos horas de antelación, llamando al 910 000 000.\n\nSí, wifi gratuito para clientes. La clave la indica el personal de sala en la barra.",
+      "score": 0.5666
+    },
+    {
+      "chunk_id": "c_d048f11847",
+      "source": "alergenos.md",
+      "section": "Alérgenos > Cambios de carta",
+      "text": "Alérgenos > Cambios de carta\n\nTodas las frituras de la casa se preparan en una freidora compartida, por lo que no\npodemos garantizar la ausencia total de trazas de gluten y pescado en platos fritos,\naunque la ficha del plato no los declare.\n\nLa carta cambia con la temporada y las fichas de alérgenos se actualizan con cada\ncambio. Ante cualquier duda entre la ficha y la carta, prevalece la ficha.",
+      "score": 0.5937
+    }
+  ],
+  "model_output": null,
+  "validated": null
+}
