@@ -90,9 +90,7 @@ def test_recall_hit_counts_rank() -> None:
 def test_refusal_passes_when_below_threshold() -> None:
     cases = load_dataset()
     case = next(c for c in cases if c["id"] == "fuera-011")
-    engine = FakeEngine(
-        {case["pregunta"]: _result([], below=True, score=0.08)}
-    )
+    engine = FakeEngine({case["pregunta"]: _result([], below=True, score=0.08)})
 
     report = asyncio.run(_eval_single(engine, case))
     assert report["details"][0]["ok"] is True
@@ -104,11 +102,7 @@ def test_refusal_fails_when_retrieval_found_something() -> None:
     cases = load_dataset()
     case = next(c for c in cases if c["id"] == "fuera-011")
     engine = FakeEngine(
-        {
-            case["pregunta"]: _result(
-                [_chunk("c_x", "Paella de marisco")], below=False, score=0.5
-            )
-        }
+        {case["pregunta"]: _result([_chunk("c_x", "Paella de marisco")], below=False, score=0.5)}
     )
 
     report = asyncio.run(_eval_single(engine, case))
