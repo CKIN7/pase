@@ -88,6 +88,30 @@ def test_misspelled_words_extract_nothing_and_reask() -> None:
     assert EXTRACTOR.extract("el miercoles", ALL).booking_date is not None
 
 
+def test_answer_mode_name_takes_the_whole_message() -> None:
+    # El bot preguntó "¿A nombre de quién?": la respuesta entera es el nombre.
+    assert EXTRACTOR.extract("de Testeo local", ["name"]).name == "Testeo Local"
+    assert EXTRACTOR.extract("soy Carmen", ["name"]).name == "Carmen"
+    assert EXTRACTOR.extract("a nombre de Carmen Rodríguez", ["name"]).name == "Carmen Rodríguez"
+
+
+def test_answer_mode_size_and_time_take_a_bare_value() -> None:
+    assert EXTRACTOR.extract("4", ["party_size"]).party_size == 4
+    assert EXTRACTOR.extract("cuatro", ["party_size"]).party_size == 4
+    assert EXTRACTOR.extract("21", ["booking_time"]).booking_time == time(21, 0)
+    assert EXTRACTOR.extract("21:00", ["booking_time"]).booking_time == time(21, 0)
+
+
+def test_answer_mode_does_not_invent() -> None:
+    assert EXTRACTOR.extract("25:00", ["booking_time"]).booking_time is None
+    # Respuestas triviales no son un nombre...
+    assert EXTRACTOR.extract("no sé", ["name"]).name is None
+    assert EXTRACTOR.extract("vale", ["name"]).name is None
+    # ...y una palabra rara sí (la revisión humana es el resumen a confirmar).
+    assert EXTRACTOR.extract("mesa", ["name"]).name == "Mesa"
+    assert EXTRACTOR.extract("no sé", ["party_size"]).party_size is None
+
+
 def test_unrecognized_text_extracts_nothing() -> None:
     updates = EXTRACTOR.extract("¿hacen falta reservas?", ALL)
     assert updates.non_empty() == {}

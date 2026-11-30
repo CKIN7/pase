@@ -33,7 +33,7 @@ _CONFIRM_RE = re.compile(
 class SlotExtractor(Protocol):
     """Extrae valores de slots de texto natural. Implementación determinista (PR3)."""
 
-    def extract(self, text: str, wanted: list[str]) -> SlotUpdates: ...
+    def extract(self, text: str, wanted: list[str], primary: str | None = None) -> SlotUpdates: ...
 
 
 def _confirmation(text: str) -> bool:
@@ -59,10 +59,12 @@ class BookingFlow:
     scheduling: SchedulingProvider
     tenant_id: str = "demo"
 
-    def _checked_updates(self, text: str, wanted: list[str]) -> tuple[SlotUpdates, list[str]]:
+    def _checked_updates(
+        self, text: str, wanted: list[str], primary: str | None = None
+    ) -> tuple[SlotUpdates, list[str]]:
         """Extrae y valida contra las reglas: lo bloqueado no entra en el slot."""
 
-        updates = self.extractor.extract(text, wanted)
+        updates = self.extractor.extract(text, wanted, primary)
         violations = rules.check(updates.party_size, updates.booking_date, updates.booking_time)
         blocked = {v.slot for v in violations}
         if blocked:
@@ -82,7 +84,10 @@ class BookingFlow:
             session = BookingSession(tenant_id=self.tenant_id, session_id=session_id)
             outcome = machine.start(session)
             # El primer mensaje ya puede traer datos ("mesa para 4 el sábado").
-            updates, violations = self._checked_updates(text, self._wanted(session))
+            wanted = self._wanted(session)
+            updates, violations = self._checked_updates(
+                text, wanted, primary=(wanted[0] if wanted else None)
+            )
             if updates.non_empty():
                 outcome = machine.advance(outcome.session, updates)
         else:
@@ -101,7 +106,10 @@ class BookingFlow:
                     if updates.non_empty():
                         outcome = machine.advance(outcome.session, updates)
             else:
-                updates, violations = self._checked_updates(text, self._wanted(session))
+                wanted = self._wanted(session)
+                updates, violations = self._checked_updates(
+                    text, wanted, primary=(wanted[0] if wanted else None)
+                )
                 outcome = machine.advance(session, updates)
 
         self.store.save(outcome.session)
@@ -130,6 +138,14 @@ class BookingFlow:
             return BookingReply(text=outcome.summary, state=outcome.session.state)
 
         return BookingReply(state=outcome.session.state)
+
+    def active_state(self, session_id: str) -> BookingState | None:
+        """Estado si hay una conversación de reserva en marcha (no recién enviada)."""
+
+        stored = self.store.load(self.tenant_id, session_id)
+        if stored is None or stored.state in {BookingState.IDLE, BookingState.LINK_SENT}:
+            return None
+        return stored.state
 
     def _wanted(self, session: BookingSession) -> list[str]:
         missing = [

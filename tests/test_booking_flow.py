@@ -137,7 +137,7 @@ class ScriptedExtractor:
         self._script = list(script)
         self._i = 0
 
-    def extract(self, text: str, wanted: list[str]) -> SlotUpdates:
+    def extract(self, text: str, wanted: list[str], primary: str | None = None) -> SlotUpdates:
         updates = self._script[self._i] if self._i < len(self._script) else SlotUpdates()
         self._i += 1
         return updates

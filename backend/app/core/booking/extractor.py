@@ -149,7 +149,9 @@ def _normalize_time(hour: int, minute: int) -> time | None:
 class DeterministicExtractor:
     """Implementa el Protocol SlotExtractor de `flow.py`. Cero LLM."""
 
-    def extract(self, text: str, wanted: list[str]) -> SlotUpdates:
+    def extract(self, text: str, wanted: list[str], primary: str | None = None) -> SlotUpdates:
+        """`primary` es el slot que la máquina acaba de preguntar (modo respuesta)."""
+
         folded = _fold(text)
         today = datetime.now(UTC).date()
 
@@ -159,6 +161,20 @@ class DeterministicExtractor:
         name_value = self._extract_name(text) if "name" in wanted else None
         contact_value = self._extract_contact(text) if "contact" in wanted else None
 
+        # Modo respuesta: el mensaje del cliente responde a la pregunta abierta
+        # ("de Testeo local" es un nombre), aunque queden más slots por preguntar.
+        if primary is None and len(wanted) == 1:
+            primary = wanted[0]
+        if primary is not None:
+            if primary == "name" and name_value is None:
+                name_value = self._name_from_answer(text)
+            elif primary == "contact" and contact_value is None:
+                contact_value = self._contact_from_answer(text)
+            elif primary == "party_size" and size_value is None:
+                size_value = self._size_from_answer(text)
+            elif primary == "booking_time" and time_value is None:
+                time_value = self._time_from_answer(folded)
+
         return SlotUpdates(
             party_size=size_value,
             booking_date=date_value,
@@ -166,6 +182,75 @@ class DeterministicExtractor:
             name=name_value,
             contact=contact_value,
         )
+
+    _ANSWER_ONLY_NUMBER = re.compile(r"^\s*(\d{1,2})\s*$")
+    _ANSWER_ONLY_TIME = re.compile(r"^\s*(\d{1,2})(?:[:.](\d{2}))?\s*h?\s*$")
+
+    _NOT_A_NAME = {
+        "no",
+        "no se",
+        "si",
+        "si claro",
+        "vale",
+        "ok",
+        "okay",
+        "nada",
+        "x",
+        "na",
+        "n/a",
+        "no importa",
+        "cualquier",
+        "cualquiera",
+    }
+
+    def _name_from_answer(self, text: str) -> str | None:
+        """Respuesta directa a '¿A nombre de quién?': el texto es el nombre.
+
+        El resumen que el cliente confirma antes del enlace es la revisión
+        humana: valores raros se ven ahí y se corrigen con un 'no'.
+        """
+
+        cleaned = re.sub(
+            r"^(?:soy|de|es|me llamo|mi nombre es|a nombre de)\s+",
+            "",
+            text.strip(),
+            flags=re.IGNORECASE,
+        )
+        cleaned = cleaned.strip(" .,;:!\u00a1?")
+        if _fold(cleaned) in self._NOT_A_NAME:
+            return None
+        words = [w for w in cleaned.split() if w][:3]
+        if not words or any(any(ch.isdigit() for ch in w) for w in words):
+            return None
+        return " ".join(w.capitalize() for w in words)
+
+    def _contact_from_answer(self, text: str) -> str | None:
+        """Respuesta directa a '¿teléfono o email?': email o teléfono en el texto."""
+
+        return self._extract_contact(text)
+
+    def _size_from_answer(self, text: str) -> int | None:
+        """Respuesta directa a '¿para cuántas?': un número solo.
+
+        También acepta el número en palabras ("cuatro").
+        """
+
+        match = self._ANSWER_ONLY_NUMBER.match(_fold(text))
+        if match:
+            value = int(match.group(1))
+            return value if 1 <= value <= 20 else None
+        for word, value in _WORD_NUMBERS.items():
+            if _fold(text) == word:
+                return value
+        return None
+
+    def _time_from_answer(self, folded: str) -> time | None:
+        """Respuesta directa a '¿a qué hora?': '21', '21:00', '21h'."""
+
+        match = self._ANSWER_ONLY_TIME.match(folded)
+        if match:
+            return _normalize_time(int(match.group(1)), int(match.group(2) or 0))
+        return None
 
     def _extract_time(self, folded: str) -> time | None:
         match = _TIME_MERIDIEM.search(folded)

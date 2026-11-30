@@ -165,3 +165,65 @@ async def test_booking_gets_ack_and_never_reaches_the_llm_answer() -> None:
     assert "citation" not in kinds
     text = "".join(e.text for e in events if e.type == "token")
     assert "reserva" in text.lower()
+
+
+# ------------------------- sesión activa manda sobre el router (bug de la web)
+
+
+@pytest.mark.asyncio
+async def test_active_booking_session_keeps_the_flow_without_keywords() -> None:
+    """'de Testeo local' no suena a reserva pero la sesión COLLECTING manda."""
+
+    from app.core.booking.domain import BookingState
+    from app.core.booking.extractor import DeterministicExtractor
+    from app.core.booking.flow import BookingFlow
+    from app.core.ports.scheduling import AvailabilityResult
+
+    class Store:
+        def __init__(self) -> None:
+            self.session = None
+
+        def load(self, tenant_id, session_id):
+            return self.session
+
+        def save(self, session):
+            self.session = session
+
+    class Sched:
+        name = "fake"
+
+        async def availability(self, request):
+            return AvailabilityResult(kind="link_only")
+
+        async def booking_link(self, request):
+            return "https://calendly.example"
+
+    store = Store()
+    booking = BookingFlow(store=store, extractor=DeterministicExtractor(), scheduling=Sched())
+    settings = Settings(_env_file=None, env="test", answer_provider="echo", answer_model="x")
+    from app.providers.echo import EchoLLM
+
+    orch = Orchestrator(
+        settings=settings,
+        llm=EchoLLM("echo"),
+        retrieval=None,
+        router=IntentRouter(llm=None),
+        booking=booking,
+    )
+
+    await _collect(
+        orch.stream_reply(InboundMessage(tenant_id="demo", text="mesa para 4 el martes a las 21"))
+    )
+    assert store.session.state == BookingState.COLLECTING
+
+    # "de Testeo local": sin keywords de reserva, pero la sesión manda.
+    events = await _collect(
+        orch.stream_reply(InboundMessage(tenant_id="demo", text="de Testeo local"))
+    )
+    kinds = [e.type for e in events]
+    assert kinds[-1] == "done"
+    text = "".join(e.text for e in events if e.type == "token")
+    assert "teléfono o un email" in text, (
+        f"debería pedir el contacto, no responder no-consta: {text}"
+    )
+    assert store.session.name == "Testeo Local"

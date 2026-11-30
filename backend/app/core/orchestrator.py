@@ -136,7 +136,29 @@ class Orchestrator:
         )
 
         try:
-            # 0. Encaminado: el encargado de sala decide a qué caso de uso va.
+            # 0a. Reserva en marcha: los mensajes siguen el flujo aunque el
+            # texto no suene a reserva ("Carmen" no contiene keywords).
+            if self.booking is not None and self.booking.active_state(session_id):
+                reply = await self.booking.handle(session_id, inbound.text)
+                for piece in _chunk_text(reply.text, _TOKENS_PER_EVENT):
+                    yield TokenEvent(text=piece)
+                if reply.link:
+                    yield ActionEvent(
+                        kind="booking_link",
+                        label="Completar la reserva en el calendario",
+                        url=reply.link,
+                    )
+                if reply.wants_handoff:
+                    yield HandoffEvent(
+                        reason=reply.handoff or "booking",
+                        contact_label="hablar con una persona del restaurante",
+                        contact_url=None,
+                    )
+                yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+                log.info("turn.booking", trace_id=trace_id, state=reply.state.value)
+                return
+
+            # 0b. Encaminado: el encargado de sala decide a qué caso de uso va.
             if self.router is not None:
                 intent = await self.router.classify(inbound.text, inbound.locale)
                 if intent.intent == "complaint":
