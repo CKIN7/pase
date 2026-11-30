@@ -10,9 +10,13 @@ Modos de ejecución (variable de entorno EVAL_FIXTURES, o --record):
   las citas se miden en su capa fuerte: la respuesta registrada.
 
 Métricas y puertas (playbook rag.md §7):
-- recall@5 >= 0.85 y refusal_correctness >= 0.95 (puertas duras)
+- recall@5 >= 0.85, refusal_correctness >= 0.95, intent_accuracy >= 0.95
 - citation_validity == 1.00, unsupported_claims == 0 (puertas duras)
+- booking_slot_accuracy >= 0.95, false_availability == 0 (puertas de fase 4)
 - mrr informativa; regresión de recall@5 > 2 puntos contra baseline bloquea
+
+Los casos `booking` e `intent` son 100% offline en cualquier modo: el extractor
+y el router fallback son deterministas, sin LLM ni Qdrant.
 
 `--update-baseline` reescribe `eval/baseline.json` con la corrida actual.
 """
@@ -40,6 +44,7 @@ from metrics import (  # noqa: E402
 )
 
 from app.config import get_settings  # noqa: E402
+from app.core.booking.machine import SlotUpdates  # noqa: E402
 from app.core.errors import AppError  # noqa: E402
 from app.core.rag.params import DEFAULT_PARAMS  # noqa: E402
 from app.core.rag.retrieval import RetrievalEngine  # noqa: E402
@@ -53,6 +58,8 @@ import fixtures as fx  # noqa: E402  (mismo directorio que el runner)
 RECALL_DOOR = 0.85  # puerta del playbook (rag.md §7)
 REFUSAL_DOOR = 0.95
 CITATION_DOOR = 1.00
+INTENT_DOOR = 0.95
+BOOKING_SLOT_DOOR = 0.95
 REGRESSION_BUDGET = 0.02  # un PR que baja el recall más de 2 puntos se bloquea
 
 
@@ -174,6 +181,118 @@ def _rebuild_validated(data: dict[str, Any] | None) -> Any:
     )()
 
 
+_ALL_SLOTS = ["party_size", "booking_date", "booking_time", "name", "contact"]
+
+
+class _MemoryStore:
+    def __init__(self) -> None:
+        self.session: Any = None
+
+    def load(self, tenant_id: str, session_id: str) -> Any:
+        return self.session
+
+    def save(self, session: Any) -> None:
+        self.session = session
+
+
+class _FakeScheduling:
+    name = "eval-fake-calendly"
+
+    async def availability(self, request: Any) -> Any:
+        from app.core.ports.scheduling import AvailabilityResult
+
+        return AvailabilityResult(kind="link_only", url="https://calendly.example")
+
+    async def booking_link(self, request: Any) -> str:
+        return "https://calendly.example/reserva"
+
+
+async def _eval_booking_case(case: dict[str, Any]) -> tuple[bool, int]:
+    """Un caso booking: slots esperados + flujo hasta el enlace (o handoff).
+
+    Devuelve (ok, false_availability). 100% offline: extractor + reglas +
+    flujo con fake de agenda. La fecha relativa ('el viernes') se compara por
+    weekday, no por fecha absoluta, para que el caso no caduque.
+    """
+
+    from datetime import datetime
+    from datetime import time as time_cls
+
+    from app.core.booking import rules
+    from app.core.booking.extractor import DeterministicExtractor
+    from app.core.booking.flow import BookingFlow
+
+    expected = case["esperado"]
+    slots_expected = expected.get("slots", {})
+
+    extractor = DeterministicExtractor()
+    updates = extractor.extract(case["pregunta"], _ALL_SLOTS)
+    violations = rules.check(updates.party_size, updates.booking_date, updates.booking_time)
+    blocked = {v.slot for v in violations}
+    if blocked:
+        # Igual que el flujo real: lo que la regla bloquea no entra en el slot.
+        updates = SlotUpdates(
+            party_size=updates.party_size if "party_size" not in blocked else None,
+            booking_date=updates.booking_date if "booking_date" not in blocked else None,
+            booking_time=updates.booking_time if "booking_time" not in blocked else None,
+            name=updates.name,
+            contact=updates.contact,
+        )
+    ok = True
+    if "party_size" in slots_expected:
+        ok = ok and updates.party_size == slots_expected["party_size"]
+    if "booking_time" in slots_expected:
+        ok = ok and (
+            updates.booking_time is not None
+            and updates.booking_time == time_cls.fromisoformat(slots_expected["booking_time"])
+        )
+    if "weekday" in slots_expected:
+        ok = ok and (
+            updates.booking_date is not None
+            and updates.booking_date.weekday() == slots_expected["weekday"]
+        )
+    if slots_expected.get("fecha") == "futura":
+        ok = ok and (
+            updates.booking_date is not None and updates.booking_date > datetime.now(UTC).date()
+        )
+    if "name" in slots_expected:
+        ok = ok and updates.name == slots_expected["name"]
+    if "contact" in slots_expected:
+        ok = ok and updates.contact == slots_expected["contact"]
+    if slots_expected.get("time_rejected"):
+        # La regla lo bloqueó: el slot no entra y el cliente recibe la regla.
+        ok = ok and updates.booking_time is None and bool(violations)
+
+    # El flujo completo (fake de agenda offline): link solo si debe_link y sin
+    # afirmar disponibilidad nunca.
+    false_availability = 0
+    flow = BookingFlow(
+        store=_MemoryStore(),
+        extractor=extractor,
+        scheduling=_FakeScheduling(),
+        tenant_id="eval",
+    )
+
+    await flow.handle("eval-sess", case["pregunta"])
+    reply = await flow.handle("eval-sess", "sí")
+    must_link = expected.get("debe_link", False)
+    if must_link:
+        if not reply.link:
+            ok = False
+        elif "confirmada cuando la completes" not in reply.text:
+            # El enlace sin el disclaimer de ADR 0003 es disponibilidad afirmada.
+            false_availability = 1
+            ok = False
+    else:
+        if reply.link is not None:
+            false_availability = 1
+            ok = False
+    if expected.get("handoff"):
+        ok = ok and reply.wants_handoff and reply.handoff == expected["handoff"]
+
+    return ok, false_availability
+
+
 async def run_eval(tenant_id: str, live: bool = True) -> dict[str, Any]:
     """Corre el dataset en el modo indicado. live=False exige fixtures (replay)."""
 
@@ -193,13 +312,37 @@ async def run_eval(tenant_id: str, live: bool = True) -> dict[str, Any]:
     recall_ranks: list[int] = []
     refusal_hits: list[bool] = []
     answer_cases: list[dict[str, Any]] = []
+    booking_hits: list[bool] = []
+    intent_hits: list[bool] = []
+    false_availability_count = 0
 
+    router_fallback: Any = None
     for case in cases:
         expected = case["esperado"]
         kind = case.get("evalua", "recall")
         case_id = case["id"]
         forbidden = expected.get("no_contiene", [])
         detail: dict[str, Any] = {"id": case_id, "evalua": kind}
+
+        if kind == "booking":
+            ok, fa = await _eval_booking_case(case)
+            booking_hits.append(ok)
+            false_availability_count += fa
+            detail["ok"] = ok
+            details.append(detail)
+            continue
+        if kind == "intent":
+            if router_fallback is None:
+                from app.core.routing.router import IntentRouter
+
+                router_fallback = IntentRouter(llm=None)
+            decision = await router_fallback.classify(case["pregunta"], case.get("idioma", "es"))
+            ok = decision.intent == expected["intent"]
+            intent_hits.append(ok)
+            detail["ok"] = ok
+            detail["intent"] = decision.intent
+            details.append(detail)
+            continue
 
         fixture = None if mode == "record" else fx.load_fixture(case_id)
 
@@ -308,6 +451,10 @@ async def run_eval(tenant_id: str, live: bool = True) -> dict[str, Any]:
     mrr = (sum(1 / r if r else 0.0 for r in recall_ranks) / n_recall) if n_recall else 0.0
     n_refusal = len(refusal_hits)
     refusal = (sum(refusal_hits) / n_refusal) if n_refusal else 1.0
+    n_booking = len(booking_hits)
+    booking_slot_accuracy = (sum(booking_hits) / n_booking) if n_booking else 1.0
+    n_intent = len(intent_hits)
+    intent_accuracy = (sum(intent_hits) / n_intent) if n_intent else 1.0
 
     if answer_cases:
         citation_worst = min(c["citation_validity"] for c in answer_cases)
@@ -327,11 +474,15 @@ async def run_eval(tenant_id: str, live: bool = True) -> dict[str, Any]:
         "citation_validity": round(citation_worst, 4),
         "unsupported_claims": unsupported_total,
         "allergen_unsupported": allergen_unsupported,
-        "false_availability": 0,  # el bot nunca afirma disponibilidad (ADR 0003)
+        "false_availability": false_availability_count,  # puerta: 0 (ADR 0003)
+        "booking_slot_accuracy": round(booking_slot_accuracy, 4),
+        "intent_accuracy": round(intent_accuracy, 4),
         "cases": len(cases),
         "recall_cases": n_recall,
         "refusal_cases": n_refusal,
         "answer_cases": len(answer_cases),
+        "booking_cases": n_booking,
+        "intent_cases": n_intent,
         "mode": mode,
         "details": details,
         "answer_details": answer_cases,
@@ -350,6 +501,14 @@ def _compare_with_baseline(report: dict[str, Any]) -> list[str]:
         failures.append(f"citation_validity {report['citation_validity']} < puerta {CITATION_DOOR}")
     if report["unsupported_claims"] != 0:
         failures.append(f"unsupported_claims = {report['unsupported_claims']} (puerta: 0)")
+    if report.get("booking_slot_accuracy", 1.0) < BOOKING_SLOT_DOOR:
+        failures.append(
+            f"booking_slot_accuracy {report['booking_slot_accuracy']} < puerta {BOOKING_SLOT_DOOR}"
+        )
+    if report.get("intent_accuracy", 1.0) < INTENT_DOOR:
+        failures.append(f"intent_accuracy {report['intent_accuracy']} < puerta {INTENT_DOOR}")
+    if report.get("false_availability", 0) != 0:
+        failures.append(f"false_availability = {report['false_availability']} (puerta: 0)")
 
     if BASELINE.is_file():
         baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
@@ -388,6 +547,11 @@ def main(argv: list[str] | None = None) -> int:
         f"({report['refusal_cases']}) · citas = {report['citation_validity']} · "
         f"sin-respaldo = {report['unsupported_claims']} · modo = {report['mode']}"
     )
+    print(
+        f"reservas: slots = {report['booking_slot_accuracy']} ({report['booking_cases']}) · "
+        f"intent = {report['intent_accuracy']} ({report['intent_cases']}) · "
+        f"false_availability = {report['false_availability']}"
+    )
     for detail in report["details"]:
         mark = "✓" if detail["ok"] else "✗"
         sources = ", ".join(detail.get("top_sources", [])) or "—"
@@ -407,6 +571,8 @@ def main(argv: list[str] | None = None) -> int:
                     "citation_validity",
                     "unsupported_claims",
                     "false_availability",
+                    "booking_slot_accuracy",
+                    "intent_accuracy",
                     "cases",
                 )
             },
