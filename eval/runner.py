@@ -246,7 +246,10 @@ async def run_eval(tenant_id: str, live: bool = True) -> dict[str, Any]:
                         "mode": mode,
                     },
                 )
-            else:
+            elif mode == "record":
+                # Solo record escribe fixtures: auto lee si existen y no los
+                # toca (reescribirlos en cada corrida ensuciaría el git status
+                # con timestamps). Replay no tiene motor en vivo.
                 fx.save_fixture(
                     case_id,
                     _PlainResolution(result.below_threshold, result.chunks),
