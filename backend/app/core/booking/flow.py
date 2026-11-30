@@ -14,7 +14,7 @@ from typing import Protocol
 
 import structlog
 
-from app.core.booking import machine
+from app.core.booking import machine, rules
 from app.core.booking.domain import BookingSession, BookingState
 from app.core.booking.machine import GROUP_HANDOFF_NOTE, SlotUpdates
 from app.core.ports.booking_store import BookingSessionStore
@@ -59,13 +59,30 @@ class BookingFlow:
     scheduling: SchedulingProvider
     tenant_id: str = "demo"
 
+    def _checked_updates(self, text: str, wanted: list[str]) -> tuple[SlotUpdates, list[str]]:
+        """Extrae y valida contra las reglas: lo bloqueado no entra en el slot."""
+
+        updates = self.extractor.extract(text, wanted)
+        violations = rules.check(updates.party_size, updates.booking_date, updates.booking_time)
+        blocked = {v.slot for v in violations}
+        if blocked:
+            updates = SlotUpdates(
+                party_size=updates.party_size if "party_size" not in blocked else None,
+                booking_date=updates.booking_date if "booking_date" not in blocked else None,
+                booking_time=updates.booking_time if "booking_time" not in blocked else None,
+                name=updates.name if "name" not in blocked else None,
+                contact=updates.contact if "contact" not in blocked else None,
+            )
+        return updates, [v.message for v in violations]
+
     async def handle(self, session_id: str, text: str) -> BookingReply:
+        violations: list[str] = []
         stored = self.store.load(self.tenant_id, session_id)
         if stored is None or stored.state == BookingState.LINK_SENT:
             session = BookingSession(tenant_id=self.tenant_id, session_id=session_id)
             outcome = machine.start(session)
             # El primer mensaje ya puede traer datos ("mesa para 4 el sábado").
-            updates = self.extractor.extract(text, self._wanted(session))
+            updates, violations = self._checked_updates(text, self._wanted(session))
             if updates.non_empty():
                 outcome = machine.advance(outcome.session, updates)
         else:
@@ -84,10 +101,19 @@ class BookingFlow:
                     if updates.non_empty():
                         outcome = machine.advance(outcome.session, updates)
             else:
-                updates = self.extractor.extract(text, self._wanted(session))
+                updates, violations = self._checked_updates(text, self._wanted(session))
                 outcome = machine.advance(session, updates)
 
         self.store.save(outcome.session)
+
+        if violations:
+            # La regla manda: el mensaje de la regla + la siguiente pregunta.
+            violation_text = violations[0]
+            followup = outcome.ask or outcome.summary
+            return BookingReply(
+                text=f"{violation_text} {followup}".strip(),
+                state=outcome.session.state,
+            )
 
         if outcome.handoff is not None:
             return BookingReply(

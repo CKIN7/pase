@@ -14,8 +14,10 @@ from uuid import uuid4
 import structlog
 
 from app.config import Settings
+from app.core.booking.flow import BookingFlow
 from app.core.citations.validator import NO_CONSTA, ValidatedAnswer, validate_answer
 from app.core.contracts import (
+    ActionEvent,
     CitationEvent,
     DoneEvent,
     ErrorEvent,
@@ -64,6 +66,7 @@ class Orchestrator:
     llm: LLMProvider
     retrieval: RetrievalEngine | None = None
     router: IntentRouter | None = None
+    booking: BookingFlow | None = None
     _prompt: str = ""  # set en __post_init__
     prompt_hash: str = ""
 
@@ -146,9 +149,32 @@ class Orchestrator:
                     log.info("turn.handoff", trace_id=trace_id, reason="complaint")
                     return
                 if intent.intent == "booking":
-                    yield TokenEvent(text=BOOKING_ACK)
+                    if self.booking is None:
+                        # Sin flujo de reserva configurado: honesto, no improvisa.
+                        yield TokenEvent(text=BOOKING_ACK)
+                        yield DoneEvent(
+                            message_id=message_id, trace_id=trace_id, session_id=session_id
+                        )
+                        log.info("turn.booking_ack", trace_id=trace_id)
+                        return
+                    reply = await self.booking.handle(session_id, inbound.text)
+                    for piece in _chunk_text(reply.text, _TOKENS_PER_EVENT):
+                        yield TokenEvent(text=piece)
+                    if reply.link:
+                        yield ActionEvent(
+                            kind="booking_link",
+                            label="Completar la reserva en el calendario",
+                            url=reply.link,
+                        )
+                    if reply.wants_handoff:
+                        yield HandoffEvent(
+                            reason=reply.handoff or "booking",
+                            contact_label="hablar con una persona del restaurante",
+                            contact_url=None,
+                        )
+                        log.info("turn.handoff", trace_id=trace_id, reason=reply.handoff)
                     yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
-                    log.info("turn.booking_ack", trace_id=trace_id)
+                    log.info("turn.booking", trace_id=trace_id, state=reply.state.value)
                     return
 
             resolution = await self.resolve(inbound)

@@ -228,3 +228,50 @@ async def test_group_flow_never_sends_a_link() -> None:
 
     assert reply.wants_handoff
     assert reply.link is None
+
+
+# ------------------------------------------------ integración con extractor real
+
+
+@pytest.mark.asyncio
+async def test_real_extractor_fills_slots_from_natural_language() -> None:
+    from app.core.booking.extractor import DeterministicExtractor
+
+    store = FakeStore()
+    flow = BookingFlow(
+        store=store,
+        extractor=DeterministicExtractor(),
+        scheduling=FakeScheduling(),
+        tenant_id="demo",
+    )
+
+    await flow.handle("sess9", "mesa para 4")
+    await flow.handle("sess9", "el viernes a las 21")
+    await flow.handle("sess9", "a nombre de Carmen")
+
+    session = store.load("demo", "sess9")
+    assert session.party_size == 4
+    assert session.booking_date is not None and session.booking_date.weekday() == 4
+    assert session.booking_time == time(21, 0)
+    assert session.name == "Carmen"
+
+
+@pytest.mark.asyncio
+async def test_rule_violation_blocks_the_slot_and_explains() -> None:
+    from app.core.booking.extractor import DeterministicExtractor
+
+    store = FakeStore()
+    flow = BookingFlow(
+        store=store,
+        extractor=DeterministicExtractor(),
+        scheduling=FakeScheduling(),
+        tenant_id="demo",
+    )
+
+    await flow.handle("sess10", "mesa para 4")
+    # 23:30 está fuera de los servicios: la regla lo bloquea y explica.
+    reply = await flow.handle("sess10", "a las 23:30")
+
+    assert "22:00" in reply.text
+    session = store.load("demo", "sess10")
+    assert session.booking_time is None  # el valor inválido no entró

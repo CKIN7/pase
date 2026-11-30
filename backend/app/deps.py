@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.config import Settings
+from app.core.booking.flow import BookingFlow
 from app.core.orchestrator import Orchestrator
 from app.core.ports.llm import LLMProvider
 from app.core.rag.retrieval import RetrievalEngine
@@ -21,3 +22,4 @@ class Deps:
     orchestrator: Orchestrator
     retrieval: RetrievalEngine | None = None
     router: IntentRouter | None = None
+    booking: BookingFlow | None = None
