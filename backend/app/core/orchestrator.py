@@ -20,6 +20,7 @@ from app.core.contracts import (
     DoneEvent,
     ErrorEvent,
     Event,
+    HandoffEvent,
     InboundMessage,
     TokenEvent,
 )
@@ -30,6 +31,7 @@ from app.core.rag.answer_schema import AnswerOutput
 from app.core.rag.context import build_context
 from app.core.rag.domain import RetrievedChunk
 from app.core.rag.retrieval import RetrievalEngine
+from app.core.routing.router import IntentRouter
 
 log = structlog.get_logger(__name__)
 
@@ -37,6 +39,12 @@ ANSWER_PROMPT_TASK = "answer"
 ANSWER_PROMPT_VERSION = "v1.md"
 
 _TOKENS_PER_EVENT = 4  # reduce eventos SSE sin perder sensación de streaming
+
+# PR1: respuesta provisional mientras el flujo de reserva (PR2) no existe.
+BOOKING_ACK = (
+    "iEncantado de apuntar tu reserva! En cuanto completemos el flujo te pido "
+    "los detalles. De momento puedes reservar desde el calendario del restaurante."
+)
 
 
 @dataclass
@@ -55,6 +63,7 @@ class Orchestrator:
     settings: Settings
     llm: LLMProvider
     retrieval: RetrievalEngine | None = None
+    router: IntentRouter | None = None
     _prompt: str = ""  # set en __post_init__
     prompt_hash: str = ""
 
@@ -124,6 +133,24 @@ class Orchestrator:
         )
 
         try:
+            # 0. Encaminado: el encargado de sala decide a qué caso de uso va.
+            if self.router is not None:
+                intent = await self.router.classify(inbound.text, inbound.locale)
+                if intent.intent == "complaint":
+                    yield HandoffEvent(
+                        reason="complaint",
+                        contact_label="hablar con una persona del restaurante",
+                        contact_url=None,
+                    )
+                    yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+                    log.info("turn.handoff", trace_id=trace_id, reason="complaint")
+                    return
+                if intent.intent == "booking":
+                    yield TokenEvent(text=BOOKING_ACK)
+                    yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+                    log.info("turn.booking_ack", trace_id=trace_id)
+                    return
+
             resolution = await self.resolve(inbound)
 
             if resolution.below_threshold:

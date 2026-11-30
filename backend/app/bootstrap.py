@@ -14,9 +14,15 @@ from app.core.orchestrator import Orchestrator
 from app.core.ports.llm import REQUIRED_FOR_ANSWER
 from app.core.rag.params import DEFAULT_PARAMS
 from app.core.rag.retrieval import RetrievalEngine
+from app.core.routing.router import IntentRouter
 from app.deps import Deps
 from app.logging import configure_logging
-from app.providers.registry import build_cached_embeddings, build_llm, build_vector_store
+from app.providers.registry import (
+    build_cached_embeddings,
+    build_llm,
+    build_router_llm,
+    build_vector_store,
+)
 from app.providers.sqlite_store import SQLiteChunkStore
 
 
@@ -49,6 +55,7 @@ def build_deps(settings: Settings) -> Deps:
         llm=llm,
         orchestrator=Orchestrator(settings=settings, llm=llm, retrieval=retrieval),
         retrieval=retrieval,
+        router=IntentRouter(llm=build_router_llm(settings)),
     )
 
 
