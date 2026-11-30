@@ -133,7 +133,7 @@ async def run_eval(
 
     n_recall = len(recall_hits)
     recall_at_5 = (sum(recall_hits) / n_recall) if n_recall else 0.0
-    mrr = (sum(1 / r for r in recall_ranks) / n_recall) if n_recall else 0.0
+    mrr = (sum(1 / r if r else 0.0 for r in recall_ranks) / n_recall) if n_recall else 0.0
     n_refusal = len(refusal_hits)
     refusal = (sum(refusal_hits) / n_refusal) if n_refusal else 1.0
 
