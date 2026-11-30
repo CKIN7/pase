@@ -1,12 +1,15 @@
 import { useCallback, useRef, useState } from "react";
 
-import { streamChat, type CitationEvent } from "./api";
+import { streamChat, type CitationEvent, type HandoffEvent } from "./api";
+import type { ActionEvent } from "./api";
 
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
   citations: CitationEvent[];
+  action: ActionEvent | null;
+  handoff: HandoffEvent | null;
   error: string | null;
   pending: boolean;
 }
@@ -38,8 +41,8 @@ export default function App() {
     setBusy(true);
     setMessages((current) => [
       ...current,
-      { id: newId(), role: "user", text, citations: [], error: null, pending: false },
-      { id: assistantId, role: "assistant", text: "", citations: [], error: null, pending: true },
+      { id: newId(), role: "user", text, citations: [], action: null, handoff: null, error: null, pending: false },
+      { id: assistantId, role: "assistant", text: "", citations: [], action: null, handoff: null, error: null, pending: true },
     ]);
 
     const controller = new AbortController();
@@ -72,7 +75,10 @@ export default function App() {
             patch(assistantId, { error: event.message });
             break;
           case "action":
+            patch(assistantId, { action: event });
+            break;
           case "handoff":
+            patch(assistantId, { handoff: event });
             break;
         }
       }
@@ -106,6 +112,30 @@ export default function App() {
         {messages.map((message) => (
           <article key={message.id} className={`bubble ${message.role}`}>
             <p>{message.text || (message.pending ? "…" : "")}</p>
+
+            {message.action?.url && (
+              <a
+                className="booking-link"
+                href={message.action.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {message.action.label}
+              </a>
+            )}
+
+            {message.handoff && (
+              <p className="handoff-note">
+                {message.handoff.contact_label ??
+                  "Te paso con una persona del restaurante."}
+                {message.handoff.contact_url ? (
+                  <>
+                    {" "}
+                    <a href={message.handoff.contact_url}>Contacto</a>
+                  </>
+                ) : null}
+              </p>
+            )}
 
             {message.citations.length > 0 && (
               <ul className="citations">

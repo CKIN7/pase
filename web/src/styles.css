@@ -144,3 +144,27 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+
+.booking-link {
+  display: inline-block;
+  margin: 8px 0 2px;
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #14100e;
+  background: var(--accent);
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.booking-link:hover {
+  filter: brightness(1.08);
+}
+
+.handoff-note {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-style: italic;
+}
