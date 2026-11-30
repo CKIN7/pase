@@ -11,12 +11,12 @@ services:
       # y amanece con vectores a cero (tres veces en desarrollo). Ver
       # playbook/devops.md § trampas conocidas.
       - pase-qdrant:/qdrant/storage
-
-volumes:
-  pase-qdrant:
     healthcheck:
       test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 5s
+
+volumes:
+  pase-qdrant:
