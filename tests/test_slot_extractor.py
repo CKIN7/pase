@@ -90,6 +90,8 @@ def test_misspelled_words_extract_nothing_and_reask() -> None:
 
 def test_answer_mode_name_takes_the_whole_message() -> None:
     # El bot preguntó "¿A nombre de quién?": la respuesta entera es el nombre.
+    # "carlos" a secas es el caso de uso real más común (lo destapó la web).
+    assert EXTRACTOR.extract("carlos", ["name"]).name == "Carlos"
     assert EXTRACTOR.extract("de Testeo local", ["name"]).name == "Testeo Local"
     assert EXTRACTOR.extract("soy Carmen", ["name"]).name == "Carmen"
     assert EXTRACTOR.extract("a nombre de Carmen Rodríguez", ["name"]).name == "Carmen Rodríguez"
