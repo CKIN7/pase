@@ -42,7 +42,7 @@ _TOKENS_PER_EVENT = 4  # reduce eventos SSE sin perder sensación de streaming
 
 # PR1: respuesta provisional mientras el flujo de reserva (PR2) no existe.
 BOOKING_ACK = (
-    "iEncantado de apuntar tu reserva! En cuanto completemos el flujo te pido "
+    "¡Encantado de apuntar tu reserva! En cuanto completemos el flujo te pido "
     "los detalles. De momento puedes reservar desde el calendario del restaurante."
 )
 
