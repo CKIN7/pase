@@ -46,7 +46,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
-      - name: Evaluación con fixtures (offline: sin Qdrant, sin claves)
+      - name: Evaluación con fixtures (offline, sin Qdrant ni claves)
         run: uv run poe eval
 
   web:
