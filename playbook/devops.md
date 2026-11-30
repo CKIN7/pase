@@ -6,6 +6,19 @@ Reglas para construir, validar y desplegar sin depender del entorno de quien pro
 Objetivo: un artefacto inmutable por release, un rollback probado y **evaluación en CI
 sin coste**.
 
+## Trampas conocidas
+
+- **Qdrant sobre bind mount de Windows se corrompe en apagones.** El mmap de
+  Qdrant leyendo un volumen montado desde NTFS (Docker Desktop) puede servir
+  páginas a cero tras un apagado sucio del demonio: los puntos conservan su
+  payload pero el vector vale `0.0` — la rama densa muere sin error (coseno 0
+  con todo) y el BM25 lo tapa. Ocurrió tres veces en desarrollo. Reglas: el
+  volumen de Qdrant local es **named volume** (ext4 dentro de la VM), nunca
+  `./data/qdrant:/qdrant/storage`. El síntoma se diagnostica con
+  `best_dense_score = 0.0` en `/api/search` con BM25 funcionando, y se repara
+  con `poe ingest --force` (los vectores reales viven en la caché SQLite).
+  El eval lo detecta solo: recall@5 colapsa con la puerta en rojo.
+
 ## Contexto del proyecto
 
 - CI: `.github/workflows/ci.yml` — jobs `lint`, `test`, `web`, `eval`.
