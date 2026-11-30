@@ -134,8 +134,16 @@ def _next_weekday(today: date, target: int, include_today: bool = False) -> date
     return today + timedelta(days=days_ahead)
 
 
-def _normalize_time(hour: int, minute: int) -> time:
-    return time(hour=hour % 24, minute=minute % 60)
+def _normalize_time(hour: int, minute: int) -> time | None:
+    """Hora válida o None: fuera de rango NO se normaliza con módulos.
+
+    'a las 25:00' significa que el cliente no escribió una hora — convertirlo
+    en 01:00 sería entender otra cosa en silencio. Fail closed.
+    """
+
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+    return time(hour=hour, minute=minute)
 
 
 class DeterministicExtractor:

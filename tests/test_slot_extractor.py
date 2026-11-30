@@ -74,6 +74,20 @@ def test_contact_email_and_phone() -> None:
     assert updates.contact == "910000000"
 
 
+def test_out_of_range_time_is_not_extracted() -> None:
+    # "a las 25:00" no se convierte en 01:00: fail closed.
+    assert EXTRACTOR.extract("a las 25:00", ALL).booking_time is None
+    assert EXTRACTOR.extract("20:99", ALL).booking_time is None
+
+
+def test_misspelled_words_extract_nothing_and_reask() -> None:
+    # Erratas: el extractor no adivina; la máquina repetirá la pregunta.
+    assert EXTRACTOR.extract("somos cuator personas", ALL).party_size is None
+    assert EXTRACTOR.extract("el miércole", ALL).booking_date is None
+    # Sin tilde sí funciona: el extractor pliega acentos.
+    assert EXTRACTOR.extract("el miercoles", ALL).booking_date is not None
+
+
 def test_unrecognized_text_extracts_nothing() -> None:
     updates = EXTRACTOR.extract("¿hacen falta reservas?", ALL)
     assert updates.non_empty() == {}
