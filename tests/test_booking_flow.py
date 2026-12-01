@@ -218,7 +218,9 @@ async def test_session_survives_across_instances() -> None:
 
     assert reply.state == BookingState.COLLECTING
     # La sesión persistida recuerda party_size: pregunta el siguiente dato.
-    assert reply.text == "¿Para qué día?"
+    # Un mensaje sin dato explicado no re-pregunta en seco: explica el rechazo.
+    assert "¿Para qué día?" in reply.text
+    assert "No reconozco eso como un día" in reply.text
 
 
 @pytest.mark.asyncio
@@ -329,3 +331,95 @@ async def test_group_nine_to_twenty_handoffs_to_group_menu() -> None:
     assert reply.wants_handoff
     assert reply.handoff == "group_size"
     assert "48 horas" in reply.text
+
+
+# ------------------------------------- capa A: confirmación y rechazos con cariño
+
+
+def _real_flow() -> BookingFlow:
+    """Flow con el extractor real: para los caminos de la capa A (UX)."""
+
+    from app.core.booking.extractor import DeterministicExtractor
+
+    return BookingFlow(
+        store=FakeStore(),
+        extractor=DeterministicExtractor(),
+        scheduling=FakeScheduling(),
+        tenant_id="demo",
+    )
+
+
+@pytest.mark.asyncio
+async def test_enviamelo_confirms_after_summary() -> None:
+    """'envíamelo' solo tiene una lectura: aceptar. No re-pregunta a ciegas."""
+
+    flow = _real_flow()
+    await flow.handle("sess1", "mesa para 4 el viernes a las 21:00 a nombre de Carmen, c@x.com")
+    reply = await flow.handle("sess1", "enviamelo")
+
+    assert reply.link is not None
+    assert reply.state == BookingState.LINK_SENT
+
+
+@pytest.mark.asyncio
+async def test_dale_confirms_after_summary() -> None:
+    flow = _real_flow()
+    await flow.handle("sess1", "mesa para 4 el viernes a las 21:00 a nombre de Carmen, c@x.com")
+    reply = await flow.handle("sess1", "dale")
+
+    assert reply.link is not None
+
+
+@pytest.mark.asyncio
+async def test_summary_ends_with_a_closed_question() -> None:
+    """El resumen dice qué se espera: 'sí' para el enlace, o qué cambiar."""
+
+    flow = _real_flow()
+    reply = await flow.handle(
+        "sess1", "mesa para 4 el viernes a las 21:00 a nombre de Carmen, c@x.com"
+    )
+
+    assert "Resumen de tu reserva" in reply.text
+    assert "¿Todo correcto?" in reply.text
+    assert "Responde sí" in reply.text
+    assert "dime qué dato quieres cambiar" in reply.text
+
+
+@pytest.mark.asyncio
+async def test_bad_contact_gets_an_explanation_not_a_silent_repeat() -> None:
+    """'juanitogg@.eo.com' → el rechazo se explica, no se repite la pregunta en seco."""
+
+    flow = _real_flow()
+    await flow.handle("sess1", "mesa para 4 el viernes a las 21:00")
+    await flow.handle("sess1", "de Carmen")
+    reply = await flow.handle("sess1", "juanitogg@.eo.com")
+
+    assert "no me cuadra como teléfono o email" in reply.text
+    assert "¿Un teléfono o un email" in reply.text  # sigue pidiendo el dato
+
+
+@pytest.mark.asyncio
+async def test_three_failed_contacts_offer_a_human() -> None:
+    flow = _real_flow()
+    await flow.handle("sess1", "mesa para 4 el viernes a las 21:00")
+    await flow.handle("sess1", "de Carmen")
+    await flow.handle("sess1", "juanitogg@.eo.com")
+    await flow.handle("sess1", "blah blah blah")
+    reply = await flow.handle("sess1", "nada de nada")
+
+    assert "910 000 000" in reply.text  # contacto del corpus
+    assert "¿Un teléfono o un email" in reply.text
+
+
+@pytest.mark.asyncio
+async def test_stuck_resets_when_a_valid_answer_arrives() -> None:
+    flow = _real_flow()
+    await flow.handle("sess1", "mesa para 4 el viernes a las 21:00")
+    await flow.handle("sess1", "de Carmen")
+    reply = await flow.handle("sess1", "juanitogg@.eo.com")  # rechazo #1
+    assert "no me cuadra" in reply.text
+
+    reply = await flow.handle("sess1", "carmen@example.com")  # dato válido → reset
+
+    assert "no me cuadra" not in reply.text
+    assert "Resumen de tu reserva" in reply.text

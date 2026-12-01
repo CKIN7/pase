@@ -152,3 +152,32 @@ def test_rule_max_advance_days() -> None:
 def test_rule_past_date_rejected() -> None:
     violations = rules.check(4, date(2020, 1, 1), time(20, 0))
     assert any("ha pasado" in v.message for v in violations)
+
+
+# ------------------------------------------------ teléfono internacional (capa A)
+
+
+def test_phone_accepts_international_formats() -> None:
+    # Venezolano sin separadores (el caso real del usuario).
+    assert EXTRACTOR.extract("04128884412", ALL).contact == "04128884412"
+    # Con prefijo y separadores.
+    assert EXTRACTOR.extract("+58 412 8884412", ALL).contact == "584128884412"
+    assert EXTRACTOR.extract("612 345 678", ALL).contact == "612345678"
+    assert EXTRACTOR.extract("+34 910-000-000", ALL).contact == "34910000000"
+
+
+def test_phone_rejects_date_like_sequences() -> None:
+    # Una fecha con guiones no es un teléfono: el slot de fecha lo recoge.
+    updates = EXTRACTOR.extract("mesa para 4 el 03-12-2026", ALL)
+    assert updates.contact is None
+    assert updates.booking_date is not None
+
+
+def test_phone_rejects_short_or_junk_numbers() -> None:
+    assert EXTRACTOR.extract("mesa para 4 a las 21:00", ALL).contact is None
+    assert EXTRACTOR.extract("123456", ALL).contact is None  # 6 dígitos, pocos
+
+
+def test_email_with_broken_domain_is_not_extracted() -> None:
+    # 'juanitogg@.eo.com' no es un email: fail closed, se vuelve a preguntar.
+    assert EXTRACTOR.extract("juanitogg@.eo.com", ["contact"]).contact is None

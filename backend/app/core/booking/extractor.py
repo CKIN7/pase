@@ -329,11 +329,21 @@ class DeterministicExtractor:
         match = self._NAME_RE.search(text)
         return match.group(1) if match else None
 
+    _PHONE_RE = re.compile(r"\b\+?\d(?:[\s-]?\d){6,14}\b")
+    _DATE_LIKE = re.compile(r"\d{2}-\d{2}-\d{2,4}")
+
     def _extract_contact(self, text: str) -> str | None:
         email = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", text)
         if email:
             return email.group(0)
-        phone = re.search(r"\b(?:\+?34[\s-]?)?(\d{3}[\s-]?\d{3}[\s-]?\d{3})\b", text)
-        if phone:
-            return phone.group(1).replace(" ", "").replace("-", "")
+        # Teléfono: 7-15 dígitos, separadores opcionales, prefijo internacional
+        # cualquiera (no solo España). Fail closed: nada parecido a una fecha
+        # (dd-mm-aaaa) cuenta como teléfono.
+        for match in self._PHONE_RE.finditer(text):
+            raw = match.group(0)
+            if self._DATE_LIKE.fullmatch(raw):
+                continue
+            digits = re.sub(r"\D", "", raw)
+            if 7 <= len(digits) <= 15:
+                return digits
         return None
