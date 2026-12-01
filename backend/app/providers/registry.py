@@ -13,7 +13,7 @@ import structlog
 from app.config import Settings, get_settings
 from app.core.errors import ConfigurationError, ProviderError
 from app.core.ports.embedding import EmbeddingProvider
-from app.core.ports.llm import LLMProvider
+from app.core.ports.llm import REQUIRED_FOR_ROUTER, LLMProvider
 from app.core.ports.vector_store import VectorStore
 from app.providers.echo import EchoLLM
 from app.providers.embedding_cache import CachedEmbeddings
@@ -76,6 +76,28 @@ def build_llm(
     if settings.is_prod and provider_name == "echo":
         raise ConfigurationError("el proveedor 'echo' no puede usarse en producción.")
 
+    return provider
+
+
+def build_router_llm(settings: Settings) -> LLMProvider | None:
+    """LLM para el router de intención; None → el router usa su fallback por keywords.
+
+    El proveedor 'echo' no sirve como router (no clasifica de verdad), y un
+    proveedor desconocido no debe tumbar el arranque: se degrada al fallback.
+    """
+
+    provider_name = settings.router_provider
+    if provider_name == "echo" or provider_name not in LLM_PROVIDERS:
+        return None
+    provider = build_llm(
+        settings,
+        role="router",
+        provider_name=provider_name,
+        model=settings.router_model,
+        required=REQUIRED_FOR_ROUTER,
+    )
+    if settings.is_prod and settings.router_provider == "echo":
+        raise ConfigurationError("el proveedor 'echo' no puede usarse en producción.")
     return provider
 
 

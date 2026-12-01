@@ -14,12 +14,16 @@ from uuid import uuid4
 import structlog
 
 from app.config import Settings
+from app.core.booking import handoff as handoff_registry
+from app.core.booking.flow import BookingFlow
 from app.core.citations.validator import NO_CONSTA, ValidatedAnswer, validate_answer
 from app.core.contracts import (
+    ActionEvent,
     CitationEvent,
     DoneEvent,
     ErrorEvent,
     Event,
+    HandoffEvent,
     InboundMessage,
     TokenEvent,
 )
@@ -30,6 +34,7 @@ from app.core.rag.answer_schema import AnswerOutput
 from app.core.rag.context import build_context
 from app.core.rag.domain import RetrievedChunk
 from app.core.rag.retrieval import RetrievalEngine
+from app.core.routing.router import IntentRouter
 
 log = structlog.get_logger(__name__)
 
@@ -37,6 +42,12 @@ ANSWER_PROMPT_TASK = "answer"
 ANSWER_PROMPT_VERSION = "v1.md"
 
 _TOKENS_PER_EVENT = 4  # reduce eventos SSE sin perder sensación de streaming
+
+# PR1: respuesta provisional mientras el flujo de reserva (PR2) no existe.
+BOOKING_ACK = (
+    "¡Encantado de apuntar tu reserva! En cuanto completemos el flujo te pido "
+    "los detalles. De momento puedes reservar desde el calendario del restaurante."
+)
 
 
 @dataclass
@@ -55,6 +66,8 @@ class Orchestrator:
     settings: Settings
     llm: LLMProvider
     retrieval: RetrievalEngine | None = None
+    router: IntentRouter | None = None
+    booking: BookingFlow | None = None
     _prompt: str = ""  # set en __post_init__
     prompt_hash: str = ""
 
@@ -124,6 +137,76 @@ class Orchestrator:
         )
 
         try:
+            # 0a. Reserva en marcha: los mensajes siguen el flujo aunque el
+            # texto no suene a reserva ("Carmen" no contiene keywords).
+            if self.booking is not None and self.booking.active_state(session_id):
+                reply = await self.booking.handle(session_id, inbound.text)
+                for piece in _chunk_text(reply.text, _TOKENS_PER_EVENT):
+                    yield TokenEvent(text=piece)
+                if reply.link:
+                    yield ActionEvent(
+                        kind="booking_link",
+                        label="Completar la reserva en el calendario",
+                        url=reply.link,
+                    )
+                if reply.wants_handoff:
+                    info = (
+                        handoff_registry.private_event()
+                        if reply.handoff == "private_event"
+                        else handoff_registry.group_size()
+                    )
+                    yield HandoffEvent(
+                        reason=reply.handoff or info.reason,
+                        contact_label=info.contact_label,
+                        contact_url=info.contact_url,
+                    )
+                yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+                log.info("turn.booking", trace_id=trace_id, state=reply.state.value)
+                return
+
+            # 0b. Encaminado: el encargado de sala decide a qué caso de uso va.
+            if self.router is not None:
+                intent = await self.router.classify(inbound.text, inbound.locale)
+                if intent.intent == "complaint":
+                    info = handoff_registry.complaint()
+                    yield TokenEvent(text=info.message)
+                    yield HandoffEvent(
+                        reason=info.reason,
+                        contact_label=info.contact_label,
+                        contact_url=info.contact_url,
+                    )
+                    yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+                    log.info("turn.handoff", trace_id=trace_id, reason="complaint")
+                    return
+                if intent.intent == "booking":
+                    if self.booking is None:
+                        # Sin flujo de reserva configurado: honesto, no improvisa.
+                        yield TokenEvent(text=BOOKING_ACK)
+                        yield DoneEvent(
+                            message_id=message_id, trace_id=trace_id, session_id=session_id
+                        )
+                        log.info("turn.booking_ack", trace_id=trace_id)
+                        return
+                    reply = await self.booking.handle(session_id, inbound.text)
+                    for piece in _chunk_text(reply.text, _TOKENS_PER_EVENT):
+                        yield TokenEvent(text=piece)
+                    if reply.link:
+                        yield ActionEvent(
+                            kind="booking_link",
+                            label="Completar la reserva en el calendario",
+                            url=reply.link,
+                        )
+                    if reply.wants_handoff:
+                        yield HandoffEvent(
+                            reason=reply.handoff or "booking",
+                            contact_label="hablar con una persona del restaurante",
+                            contact_url=None,
+                        )
+                        log.info("turn.handoff", trace_id=trace_id, reason=reply.handoff)
+                    yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
+                    log.info("turn.booking", trace_id=trace_id, state=reply.state.value)
+                    return
+
             resolution = await self.resolve(inbound)
 
             if resolution.below_threshold:

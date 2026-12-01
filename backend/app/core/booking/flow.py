@@ -1,0 +1,198 @@
+"""Caso de uso: conversar hasta el enlace de reserva.
+
+Orquesta: sesión persistida → extracción determinista → máquina de estados →
+proveedor de agenda (link-only, ADR 0003). El LLM no participa aquí: extrae
+valores (PR3) y redacta la respuesta del answer pipeline; la máquina decide.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date
+from typing import Protocol
+
+import structlog
+
+from app.core.booking import handoff as handoff_registry
+from app.core.booking import machine, rules
+from app.core.booking.domain import BookingSession, BookingState
+from app.core.booking.machine import SlotUpdates
+from app.core.ports.booking_store import BookingSessionStore
+from app.core.ports.scheduling import BookingRequest, SchedulingProvider
+
+log = structlog.get_logger(__name__)
+
+# Afirmaciones aceptadas como confirmación del resumen (determinista).
+_CONFIRM_RE = re.compile(
+    r"^\s*(?:¡|!)*(s[ií]|vale|ok(?:ey)?|correcto|confirmo"
+    r"|eso es|perfecto|de acuerdo|yes|sure)\b.*$",
+    re.IGNORECASE,
+)
+
+
+class SlotExtractor(Protocol):
+    """Extrae valores de slots de texto natural. Implementación determinista (PR3)."""
+
+    def extract(self, text: str, wanted: list[str], primary: str | None = None) -> SlotUpdates: ...
+
+
+def _confirmation(text: str) -> bool:
+    return bool(_CONFIRM_RE.match(text))
+
+
+@dataclass(frozen=True)
+class BookingReply:
+    text: str = ""  # pregunta, resumen o confirmación de envío
+    link: str | None = None  # URL de Calendly si la hay
+    handoff: str | None = None  # razón de derivación a humano
+    state: BookingState = BookingState.IDLE
+
+    @property
+    def wants_handoff(self) -> bool:
+        return self.handoff is not None
+
+
+@dataclass
+class BookingFlow:
+    store: BookingSessionStore
+    extractor: SlotExtractor
+    scheduling: SchedulingProvider
+    tenant_id: str = "demo"
+
+    def _checked_updates(
+        self, text: str, wanted: list[str], primary: str | None = None
+    ) -> tuple[SlotUpdates, list[str]]:
+        """Extrae y valida contra las reglas: lo bloqueado no entra en el slot."""
+
+        updates = self.extractor.extract(text, wanted, primary)
+        violations = rules.check(updates.party_size, updates.booking_date, updates.booking_time)
+        blocked = {v.slot for v in violations}
+        if blocked:
+            updates = SlotUpdates(
+                party_size=updates.party_size if "party_size" not in blocked else None,
+                booking_date=updates.booking_date if "booking_date" not in blocked else None,
+                booking_time=updates.booking_time if "booking_time" not in blocked else None,
+                name=updates.name if "name" not in blocked else None,
+                contact=updates.contact if "contact" not in blocked else None,
+            )
+        return updates, [v.message for v in violations]
+
+    async def handle(self, session_id: str, text: str) -> BookingReply:
+        violations: list[str] = []
+        stored = self.store.load(self.tenant_id, session_id)
+        if stored is None or stored.state == BookingState.LINK_SENT:
+            session = BookingSession(tenant_id=self.tenant_id, session_id=session_id)
+            outcome = machine.start(session)
+            # El primer mensaje ya puede traer datos ("mesa para 4 el sábado").
+            wanted = self._wanted(session)
+            updates, violations = self._checked_updates(
+                text, wanted, primary=(wanted[0] if wanted else None)
+            )
+            if updates.non_empty():
+                outcome = machine.advance(outcome.session, updates)
+        else:
+            session = stored
+            if session.state == BookingState.HANDOFF:
+                info = (
+                    handoff_registry.private_event()
+                    if session.handoff_reason == "private_event"
+                    else handoff_registry.group_size()
+                )
+                return BookingReply(
+                    text=info.message, handoff=info.reason, state=BookingState.HANDOFF
+                )
+            if session.state == BookingState.CONFIRMING:
+                if _confirmation(text):
+                    outcome = machine.confirm(session, confirmed=True)
+                else:
+                    outcome = machine.confirm(session, confirmed=False)
+                    # Una corrección también aporta datos: se extraen a la vez.
+                    updates = self.extractor.extract(text, self._wanted(outcome.session))
+                    if updates.non_empty():
+                        outcome = machine.advance(outcome.session, updates)
+            else:
+                wanted = self._wanted(session)
+                updates, violations = self._checked_updates(
+                    text, wanted, primary=(wanted[0] if wanted else None)
+                )
+                outcome = machine.advance(session, updates)
+
+        self.store.save(outcome.session)
+
+        if violations:
+            # La regla manda: el mensaje de la regla + la siguiente pregunta.
+            violation_text = violations[0]
+            followup = outcome.ask or outcome.summary
+            return BookingReply(
+                text=f"{violation_text} {followup}".strip(),
+                state=outcome.session.state,
+            )
+
+        if outcome.handoff is not None:
+            return BookingReply(
+                text=outcome.handoff,
+                handoff=outcome.handoff_reason,
+                state=outcome.session.state,
+            )
+
+        if outcome.ready_for_link:
+            return await self._send_link(outcome.session)
+
+        if outcome.ask is not None:
+            return BookingReply(text=outcome.ask, state=outcome.session.state)
+
+        if outcome.summary is not None:
+            return BookingReply(text=outcome.summary, state=outcome.session.state)
+
+        return BookingReply(state=outcome.session.state)
+
+    def active_state(self, session_id: str) -> BookingState | None:
+        """Estado si hay una conversación de reserva en marcha (no recién enviada)."""
+
+        stored = self.store.load(self.tenant_id, session_id)
+        if stored is None or stored.state in {BookingState.IDLE, BookingState.LINK_SENT}:
+            return None
+        return stored.state
+
+    def _wanted(self, session: BookingSession) -> list[str]:
+        missing = [
+            slot
+            for slot in ("party_size", "booking_date", "booking_time", "name", "contact")
+            if getattr(session, slot) is None
+        ]
+        return missing or ["party_size"]
+
+    async def _send_link(self, session: BookingSession) -> BookingReply:
+        booking_date = session.booking_date or date.today()
+        contact = session.contact or ""
+        request = BookingRequest(
+            tenant_id=session.tenant_id,
+            party_size=session.party_size or 2,
+            booking_date=booking_date,
+            booking_time=session.booking_time,
+            name=session.name,
+            email=contact if "@" in contact else None,
+            phone=None if "@" in contact else (contact or None),
+        )
+        availability = await self.scheduling.availability(request)
+        if availability.kind != "link_only":
+            # Sin API (plan Free) esto no debería ocurrir: el adaptador devuelve
+            # link_only. Si un proveedor nuevo devuelve slots, se evalúa aparte.
+            log.warning("booking.unexpected_availability", kind=availability.kind)
+        link = await self.scheduling.booking_link(request)
+        log.info(
+            "booking.link_sent",
+            tenant_id=session.tenant_id,
+            session_id=session.session_id,
+            party_size=session.party_size,
+            date=booking_date.isoformat(),
+        )
+        return BookingReply(
+            text=(
+                "Aquí tienes el enlace con tus datos precargados: la reserva queda "
+                "confirmada cuando la completes en el calendario del restaurante."
+            ),
+            link=link,
+            state=BookingState.LINK_SENT,
+        )

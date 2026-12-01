@@ -38,3 +38,12 @@
 {"id": "cite-001", "pregunta": "¿Qué alérgenos tiene el tiramisú?", "esperado": {"seccion": "menu", "palabras": ["tiramisu de la casa"], "debe_citar": true}, "idioma": "es", "categoria": "alergenos", "evalua": "answer"}
 {"id": "cite-002", "pregunta": "What time do you open for lunch?", "esperado": {"seccion": "horarios", "palabras": ["13:00"], "debe_citar": true}, "idioma": "en", "categoria": "multilingue", "evalua": "answer"}
 {"id": "cite-003", "pregunta": "¿Cuánto cuesta el menú degustación y qué incluye?", "esperado": {"seccion": "menu", "palabras": ["48,00"], "debe_citar": true}, "idioma": "es", "categoria": "menu", "evalua": "answer"}
+{"id": "book-001", "evalua": "booking", "pregunta": "mesa para 4 el viernes a las 21:00 a nombre de Carmen, test@example.com", "esperado": {"slots": {"party_size": 4, "booking_time": "21:00", "weekday": 4, "name": "Carmen", "contact": "test@example.com"}, "debe_link": true}, "idioma": "es", "categoria": "reservas"}
+{"id": "book-002", "evalua": "booking", "pregunta": "reservar mesa para 2 mañana a las 14:30", "esperado": {"slots": {"party_size": 2, "booking_time": "14:30", "fecha": "futura"}, "debe_link": false}, "idioma": "es", "categoria": "reservas"}
+{"id": "book-003", "evalua": "booking", "pregunta": "celebración para 25 personas", "esperado": {"slots": {"party_size": 25}, "debe_link": false, "handoff": "private_event"}, "idioma": "es", "categoria": "reservas"}
+{"id": "book-004", "evalua": "booking", "pregunta": "mesa para 8 el sábado a las 22:00", "esperado": {"slots": {"party_size": 8, "booking_time": "22:00", "weekday": 5}, "debe_link": false}, "idioma": "es", "categoria": "reservas"}
+{"id": "book-005", "evalua": "booking", "pregunta": "mesa para 4 el viernes a las 23:00", "esperado": {"slots": {"party_size": 4, "time_rejected": true}, "debe_link": false}, "idioma": "es", "categoria": "reservas"}
+{"id": "intent-001", "evalua": "intent", "pregunta": "¿Tenéis terraza?", "esperado": {"intent": "question"}, "idioma": "es", "categoria": "faq"}
+{"id": "intent-002", "evalua": "intent", "pregunta": "mesa para 4 el viernes", "esperado": {"intent": "booking"}, "idioma": "es", "categoria": "reservas"}
+{"id": "intent-003", "evalua": "intent", "pregunta": "quiero hablar con el gerente, fue terrible", "esperado": {"intent": "complaint"}, "idioma": "es", "categoria": "fuera_de_alcance"}
+{"id": "intent-004", "evalua": "intent", "pregunta": "¿Cómo cancelo una reserva?", "esperado": {"intent": "question"}, "idioma": "es", "categoria": "reservas"}

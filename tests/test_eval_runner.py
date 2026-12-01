@@ -51,9 +51,11 @@ def _chunk(chunk_id: str, text: str, source: str = "es/menu.md") -> RetrievedChu
 # ---------------------------------------------------------------- dataset
 
 
-def test_dataset_has_40_cases_and_required_categories() -> None:
+def test_dataset_has_at_least_40_cases_and_required_categories() -> None:
     cases = load_dataset()
-    assert len(cases) == 40
+    assert len(cases) >= 40  # 40 de fases 1-3 + 9 de fase 4 (booking e intent)
+    booking_cases = [c for c in cases if c.get("evalua") == "booking"]
+    assert booking_cases, "la fase 4 aporta casos de reserva al dataset"
     categories = {c["categoria"] for c in cases}
     required = {
         "menu",
@@ -66,7 +68,9 @@ def test_dataset_has_40_cases_and_required_categories() -> None:
         "multilingue",
     }
     assert required <= categories, f"faltan categorías: {required - categories}"
-    assert all(c.get("evalua") in {"recall", "refusal", "answer"} for c in cases)
+    assert all(
+        c.get("evalua") in {"recall", "refusal", "answer", "booking", "intent"} for c in cases
+    )
     ids = [c["id"] for c in cases]
     assert len(ids) == len(set(ids)), "ids duplicados en el dataset"
 

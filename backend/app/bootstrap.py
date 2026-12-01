@@ -9,14 +9,24 @@ from fastapi.responses import JSONResponse
 from app import __version__
 from app.api.routers import chat, health, search
 from app.config import Settings, get_settings
+from app.core.booking.extractor import DeterministicExtractor
+from app.core.booking.flow import BookingFlow
 from app.core.errors import AppError
 from app.core.orchestrator import Orchestrator
 from app.core.ports.llm import REQUIRED_FOR_ANSWER
 from app.core.rag.params import DEFAULT_PARAMS
 from app.core.rag.retrieval import RetrievalEngine
+from app.core.routing.router import IntentRouter
 from app.deps import Deps
 from app.logging import configure_logging
-from app.providers.registry import build_cached_embeddings, build_llm, build_vector_store
+from app.providers.calendly import CalendlyLinkProvider
+from app.providers.registry import (
+    build_cached_embeddings,
+    build_llm,
+    build_router_llm,
+    build_vector_store,
+)
+from app.providers.sqlite_booking_store import SQLiteBookingStore
 from app.providers.sqlite_store import SQLiteChunkStore
 
 
@@ -44,11 +54,24 @@ def build_deps(settings: Settings) -> Deps:
         else None
     )
 
+    booking = BookingFlow(
+        store=SQLiteBookingStore(settings.database_url.removeprefix("sqlite:///")),
+        extractor=DeterministicExtractor(),
+        scheduling=CalendlyLinkProvider(base_url=settings.calendly_url),
+    )
+
     return Deps(
         settings=settings,
         llm=llm,
-        orchestrator=Orchestrator(settings=settings, llm=llm, retrieval=retrieval),
+        orchestrator=Orchestrator(
+            settings=settings,
+            llm=llm,
+            retrieval=retrieval,
+            router=IntentRouter(llm=build_router_llm(settings)),
+            booking=booking,
+        ),
         retrieval=retrieval,
+        router=IntentRouter(llm=build_router_llm(settings)),
     )
 
 
