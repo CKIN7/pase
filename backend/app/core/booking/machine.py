@@ -31,6 +31,19 @@ GROUP_HANDOFF_NOTE = (
     "antelación: te paso con una persona del restaurante para coordinarlo."
 )
 
+# Cuando el dato pedido llega y no se puede parsear, se explica el rechazo:
+# repetir la pregunta en seco parece un bot colgado (lección de fase 4).
+REJECT_TEXT = {
+    "party_size": "Eso no me cuadra como número de personas.",
+    "booking_date": "No reconozco eso como un día (por ejemplo, «viernes» o «25/12»).",
+    "booking_time": "No reconozco eso como una hora (por ejemplo, «21:30» o «9 de la noche»).",
+    "name": "Eso no me cuadra como nombre.",
+    "contact": (
+        "Eso no me cuadra como teléfono o email: revisa que el email sea "
+        "algo@dominio.com o dame el número con su prefijo."
+    ),
+}
+
 
 @dataclass(frozen=True)
 class SlotUpdates:
@@ -73,8 +86,10 @@ def _summary(session: BookingSession) -> str:
     return (
         f"Resumen de tu reserva: {date_text} a las {time_text}, "
         f"{session.party_size} personas, a nombre de {session.name}. "
-        "Te voy a dar el enlace con estos datos precargados: la reserva queda "
-        "confirmada cuando la completes en el calendario del restaurante."
+        "¿Todo correcto? Responde sí (o vale, ok, envíamelo) y te paso el enlace "
+        "con estos datos precargados: la reserva queda confirmada cuando la "
+        "completes en el calendario del restaurante. "
+        "Si algo no va, dime qué dato quieres cambiar (día, hora, personas o nombre)."
     )
 
 

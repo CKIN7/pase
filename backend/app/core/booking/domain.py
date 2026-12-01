@@ -31,6 +31,7 @@ class BookingSession:
     name: str | None = None
     contact: str | None = None
     handoff_reason: str | None = None
+    stuck: int = 0  # intentos consecutivos sin reconocer el dato pedido
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def with_updates(self, **changes: Any) -> BookingSession:

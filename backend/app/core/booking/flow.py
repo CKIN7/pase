@@ -8,7 +8,7 @@ valores (PR3) y redacta la respuesta del answer pipeline; la máquina decide.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Protocol
 
@@ -24,9 +24,12 @@ from app.core.ports.scheduling import BookingRequest, SchedulingProvider
 log = structlog.get_logger(__name__)
 
 # Afirmaciones aceptadas como confirmación del resumen (determinista).
+# Incluye las peticiones de envío del enlace ('envíamelo', 'dale'): solo tienen
+# una lectura posible — aceptar. El resumen pregunta explícitamente por 'sí'.
 _CONFIRM_RE = re.compile(
     r"^\s*(?:¡|!)*(s[ií]|vale|ok(?:ey)?|correcto|confirmo"
-    r"|eso es|perfecto|de acuerdo|yes|sure)\b.*$",
+    r"|eso es|perfecto|de acuerdo|yes|sure"
+    r"|env[ií]a(?:me)?lo|m[áa]nda(?:me)?lo|env[ií]ame|m[áa]ndame|dale)\b.*$",
     re.IGNORECASE,
 )
 
@@ -78,8 +81,33 @@ class BookingFlow:
             )
         return updates, [v.message for v in violations]
 
+    def _apply_stuck(
+        self, previous: BookingSession, updates: SlotUpdates, outcome: machine.MachineOutcome
+    ) -> tuple[machine.MachineOutcome, str | None]:
+        """Cuenta intentos fallidos y prepara la explicación del rechazo.
+
+        Repetir la pregunta en seco parece un bot colgado; el mensaje explica
+        qué se esperaba y, al tercer intento, ofrece el contacto humano.
+        """
+
+        new_stuck = 0 if updates.non_empty() else previous.stuck + 1
+        if new_stuck or previous.stuck:
+            outcome = replace(outcome, session=outcome.session.with_updates(stuck=new_stuck))
+        if not new_stuck:
+            return outcome, None
+        primary = self._missing_primary(outcome.session)
+        reject = machine.REJECT_TEXT[primary]
+        if new_stuck >= 3:
+            reject = f"{reject} {handoff_registry.human_help().message}"
+        return outcome, reject
+
+    def _missing_primary(self, session: BookingSession) -> str:
+        slot = machine._missing_slot(session)
+        return slot if slot is not None else "party_size"
+
     async def handle(self, session_id: str, text: str) -> BookingReply:
         violations: list[str] = []
+        reject: str | None = None
         stored = self.store.load(self.tenant_id, session_id)
         if stored is None or stored.state == BookingState.LINK_SENT:
             session = BookingSession(tenant_id=self.tenant_id, session_id=session_id)
@@ -117,6 +145,11 @@ class BookingFlow:
                     text, wanted, primary=(wanted[0] if wanted else None)
                 )
                 outcome = machine.advance(session, updates)
+                if violations:
+                    # La regla ya explica el rechazo: no acumula 'stuck'.
+                    outcome = replace(outcome, session=outcome.session.with_updates(stuck=0))
+                else:
+                    outcome, reject = self._apply_stuck(session, updates, outcome)
 
         self.store.save(outcome.session)
 
@@ -140,7 +173,8 @@ class BookingFlow:
             return await self._send_link(outcome.session)
 
         if outcome.ask is not None:
-            return BookingReply(text=outcome.ask, state=outcome.session.state)
+            text_out = f"{reject} {outcome.ask}" if reject else outcome.ask
+            return BookingReply(text=text_out, state=outcome.session.state)
 
         if outcome.summary is not None:
             return BookingReply(text=outcome.summary, state=outcome.session.state)

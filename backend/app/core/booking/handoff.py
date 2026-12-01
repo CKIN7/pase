@@ -36,6 +36,23 @@ def complaint() -> HandoffInfo:
     )
 
 
+def human_help() -> HandoffInfo:
+    """Escape de un bucle de re-preguntas: el cliente no logra dar un dato."""
+
+    return HandoffInfo(
+        reason="support",
+        message=(
+            "Si te resulta más fácil, llámanos al "
+            + GENERAL_PHONE
+            + " o escríbenos a "
+            + GROUP_EMAIL
+            + " y lo dejamos cerrado contigo; o repíteme el dato y seguimos aquí."
+        ),
+        contact_label="hablar con una persona del restaurante",
+        contact_url="tel:+34910000000",
+    )
+
+
 def group_size() -> HandoffInfo:
     return HandoffInfo(
         reason="group_size",
