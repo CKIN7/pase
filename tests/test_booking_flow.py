@@ -527,3 +527,27 @@ async def test_day_without_slots_asks_for_another_day() -> None:
 
     assert "no tenemos huecos" in reply.text
     assert "¿Probamos con otro día?" in reply.text
+
+
+@pytest.mark.asyncio
+async def test_offered_slots_are_filtered_by_restaurant_rules() -> None:
+    """Un hueco que nuestras reglas rechazan (08:00) nunca se ofrece."""
+
+    scheduling = SlotsScheduling([time(8, 0), time(20, 30), time(21, 0)])
+    flow = BookingFlow(
+        store=FakeStore(),
+        extractor=ScriptedExtractor(
+            [
+                SlotUpdates(party_size=2, booking_date=date(2026, 12, 3), booking_time=time(22, 0)),
+                SlotUpdates(name="Carmen"),
+                SlotUpdates(contact="c@example.com"),
+            ]
+        ),
+        scheduling=scheduling,
+    )
+    await flow.handle("sess1", "mesa para 2 el 03/12/2026 a las 22:00")
+    await flow.handle("sess1", "de Carmen")
+    reply = await flow.handle("sess1", "c@example.com")
+
+    assert "08:00" not in reply.text  # fuera del horario: ni se menciona
+    assert "20:30, 21:00" in reply.text

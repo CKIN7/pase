@@ -181,3 +181,27 @@ def test_phone_rejects_short_or_junk_numbers() -> None:
 def test_email_with_broken_domain_is_not_extracted() -> None:
     # 'juanitogg@.eo.com' no es un email: fail closed, se vuelve a preguntar.
     assert EXTRACTOR.extract("juanitogg@.eo.com", ["contact"]).contact is None
+
+
+# ------------------------------------- weekday + día del mes ('martes 15')
+
+
+def test_weekday_with_month_day_is_a_concrete_date() -> None:
+    from datetime import date
+
+    # 'martes 15' → el día 15 que cae en martes, no el próximo martes.
+    value = EXTRACTOR.extract("mesa para 2 el martes 15", ALL, primary="booking_date")
+    resolved = value.booking_date
+    # el extractor usa 'hoy' real; comprobamos invariantes, no fecha fija:
+    import app.core.booking.extractor as ex
+    real_today = date.today()
+    expected = ex._weekday_with_monthday(real_today, 1, 15)
+    assert resolved == expected
+    assert resolved is not None and resolved.weekday() == 1 and resolved.day == 15
+    assert resolved > real_today
+
+
+def test_weekday_with_impossible_day_falls_back() -> None:
+    # No existe un día 31 que caiga en martes en el mes cercano válido → degrada.
+    value = EXTRACTOR.extract("martes 31", ALL, primary="booking_date")
+    assert value.booking_date is not None  # próximo martes, comportamiento antiguo

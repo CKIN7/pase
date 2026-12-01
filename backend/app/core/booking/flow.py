@@ -234,7 +234,14 @@ class BookingFlow:
         if availability.kind != "slots":
             return None
 
-        offered = sorted(slot.start for slot in availability.slots if slot.available)
+        # Coherencia: nunca ofrecemos un hueco que nuestras propias reglas
+        # rechazarían (el link puede estar mal configurado en el proveedor).
+        offered = sorted(
+            slot.start
+            for slot in availability.slots
+            if slot.available
+            and not rules.check(session.party_size, session.booking_date, slot.start)
+        )
         if session.booking_time in offered:
             return None
 

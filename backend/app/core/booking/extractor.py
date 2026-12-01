@@ -118,6 +118,13 @@ _DATE_TEXTUAL = re.compile(
 _WEEKDAY_RE = re.compile(
     r"\b(el\s+)?(pr[óo]ximo\s+)?(este\s+)?(" + "|".join(_WEEKDAYS) + r")\b", re.IGNORECASE
 )
+# 'martes 15' / 'el lunes 14': el número es el día del mes que cae en ese weekday.
+_WEEKDAY_DAY_RE = re.compile(
+    r"\b(el\s+)?(pr[óo]ximo\s+)?(este\s+)?("
+    + "|".join(_WEEKDAYS)
+    + r")\s+(\d{1,2})\b",
+    re.IGNORECASE,
+)
 
 
 def _fold(text: str) -> str:
@@ -132,6 +139,23 @@ def _next_weekday(today: date, target: int, include_today: bool = False) -> date
     if days_ahead == 0 and not include_today:
         days_ahead = 7
     return today + timedelta(days=days_ahead)
+
+
+def _weekday_with_monthday(today: date, target: int, month_day: int) -> date | None:
+    """La fecha futura que cae en `target` weekday y es día `month_day` del mes.
+
+    'martes 15' no es 'el próximo martes': es el día 15, que resulta ser martes.
+    Se busca en los próximos ~5 ciclos de ese weekday (un mes y medio); si no
+    existe tal combinación (31 de febrero), devuelve None y el llamador degrada
+    al weekday a secas. Fail closed.
+    """
+
+    candidate = _next_weekday(today, target)
+    for _ in range(5):
+        if candidate.day == month_day:
+            return candidate
+        candidate += timedelta(days=7)
+    return None
 
 
 def _normalize_time(hour: int, minute: int) -> time | None:
@@ -304,6 +328,16 @@ class DeterministicExtractor:
             if candidate < today:
                 candidate = date(year + 1, month, day)
             return candidate
+
+        match = _WEEKDAY_DAY_RE.search(folded)
+        if match:
+            resolved = _weekday_with_monthday(
+                today, _WEEKDAYS[match.group(4)], int(match.group(5))
+            )
+            if resolved is not None:
+                return resolved
+            # Día imposible (p. ej. 'lunes 31' en un mes sin él): se ignora el
+            # número y cae al comportamiento del weekday a secas.
 
         match = _WEEKDAY_RE.search(folded)
         if match:
