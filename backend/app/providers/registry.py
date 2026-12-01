@@ -14,11 +14,14 @@ from app.config import Settings, get_settings
 from app.core.errors import ConfigurationError, ProviderError
 from app.core.ports.embedding import EmbeddingProvider
 from app.core.ports.llm import REQUIRED_FOR_ROUTER, LLMProvider
+from app.core.ports.scheduling import SchedulingProvider
 from app.core.ports.vector_store import VectorStore
+from app.providers.calendly import CalendlyLinkProvider
 from app.providers.echo import EchoLLM
 from app.providers.embedding_cache import CachedEmbeddings
 from app.providers.gemini.embed import GeminiEmbeddings
 from app.providers.gemini.llm import GeminiLLM
+from app.providers.kalendme import KalendmeProvider
 from app.providers.qdrant_store import QdrantStore
 from app.providers.sqlite_store import SQLiteChunkStore
 
@@ -145,3 +148,43 @@ def build_vector_store(settings: Settings) -> VectorStore:
         model_slug=model_slug,
         dim=settings.embedding_dim,
     )
+
+
+def build_scheduling(settings: Settings) -> SchedulingProvider:
+    """Agenda según SCHEDULING_PROVIDER: kalendme (API real) o calendly (link-only).
+
+    'kalendme' sin su configuración completa es un error de arranque: mejor
+    tumbar el despliegue que degradar el producto en silencio.
+    """
+
+    if settings.scheduling_provider == "kalendme":
+        api_key = settings.kalendme_api_key
+        missing = [
+            name
+            for name, value in (
+                ("KALENDME_API_KEY", api_key),
+                ("KALENDME_USER_ID", settings.kalendme_user_id),
+                ("KALENDME_LINK_ID", settings.kalendme_link_id),
+                ("KALENDME_BOOKING_URL", settings.kalendme_booking_url),
+            )
+            if value is None or value == ""
+        ]
+        if missing or api_key is None:
+            raise ConfigurationError(
+                f"SCHEDULING_PROVIDER=kalendme sin configurar: faltan {', '.join(missing)}."
+            )
+        return KalendmeProvider(
+            base_url=settings.kalendme_base_url,
+            api_key=api_key.get_secret_value(),
+            user_id=settings.kalendme_user_id,
+            link_id=settings.kalendme_link_id,
+            booking_url=settings.kalendme_booking_url,
+            time_zone=settings.kalendme_time_zone,
+            duration_minutes=settings.kalendme_duration_minutes,
+        )
+    if settings.scheduling_provider != "calendly_link":
+        raise ConfigurationError(
+            f"SCHEDULING_PROVIDER desconocido: '{settings.scheduling_provider}'. "
+            "Disponibles: calendly_link, kalendme."
+        )
+    return CalendlyLinkProvider(base_url=settings.calendly_url)

@@ -177,6 +177,13 @@ class BookingFlow:
             return BookingReply(text=text_out, state=outcome.session.state)
 
         if outcome.summary is not None:
+            # Fase 5: si la agenda es real (KalendMe), la hora pedida se
+            # contrasta con el calendario ANTES del resumen — lo que confirma
+            # el cliente existe. Fail closed: error de API → resumen normal.
+            checked = await self._check_real_availability(outcome.session)
+            if checked is not None:
+                self.store.save(checked[0])
+                return BookingReply(text=checked[1], state=BookingState.COLLECTING)
             return BookingReply(text=outcome.summary, state=outcome.session.state)
 
         return BookingReply(state=outcome.session.state)
@@ -197,6 +204,64 @@ class BookingFlow:
         ]
         return missing or ["party_size"]
 
+    async def _check_real_availability(
+        self, session: BookingSession
+    ) -> tuple[BookingSession, str] | None:
+        """La agenda real manda: si la hora pedida no existe, se re-pregunta.
+
+        Devuelve (sesión con la hora anulada, mensaje con alternativas) solo
+        cuando el proveedor da huecos reales y la hora pedida no está. En
+        link_only (Calendly) o error de API devuelve None: el resumen sigue
+        siendo la revisión humana de los datos, no de la disponibilidad.
+        """
+
+        if session.booking_time is None or session.booking_date is None:
+            return None
+        request = BookingRequest(
+            tenant_id=session.tenant_id,
+            party_size=session.party_size or 2,
+            booking_date=session.booking_date,
+            booking_time=session.booking_time,
+            name=session.name,
+            email=session.contact if session.contact and "@" in session.contact else None,
+            phone=None if session.contact and "@" in session.contact else session.contact,
+        )
+        try:
+            availability = await self.scheduling.availability(request)
+        except Exception as exc:  # noqa: BLE001 - fail closed al resumen
+            log.warning("booking.availability_error", error=str(exc))
+            return None
+        if availability.kind != "slots":
+            return None
+
+        offered = sorted(slot.start for slot in availability.slots if slot.available)
+        if session.booking_time in offered:
+            return None
+
+        day_text = session.booking_date.strftime("%d/%m/%Y")
+        time_text = session.booking_time.strftime("%H:%M")
+        if offered:
+            options = ", ".join(t.strftime("%H:%M") for t in offered)
+            message = (
+                f"A las {time_text} del {day_text} no tenemos mesa libre. "
+                f"Huecos ese día: {options}. ¿Te va alguno?"
+            )
+        else:
+            message = (
+                f"El {day_text} no tenemos huecos: las reglas del restaurante "
+                "aplican y el calendario no ofrece mesas ese día. ¿Probamos con "
+                "otro día?"
+            )
+        updated = session.with_updates(booking_time=None, state=BookingState.COLLECTING)
+        log.info(
+            "booking.time_rejected_by_availability",
+            tenant_id=session.tenant_id,
+            session_id=session.session_id,
+            requested=time_text,
+            offered=len(offered),
+        )
+        return updated, message
+
     async def _send_link(self, session: BookingSession) -> BookingReply:
         booking_date = session.booking_date or date.today()
         contact = session.contact or ""
@@ -210,9 +275,7 @@ class BookingFlow:
             phone=None if "@" in contact else (contact or None),
         )
         availability = await self.scheduling.availability(request)
-        if availability.kind != "link_only":
-            # Sin API (plan Free) esto no debería ocurrir: el adaptador devuelve
-            # link_only. Si un proveedor nuevo devuelve slots, se evalúa aparte.
+        if availability.kind == "unavailable":
             log.warning("booking.unexpected_availability", kind=availability.kind)
         link = await self.scheduling.booking_link(request)
         log.info(
