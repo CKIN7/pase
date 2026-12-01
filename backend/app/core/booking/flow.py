@@ -281,6 +281,36 @@ class BookingFlow:
             email=contact if "@" in contact else None,
             phone=None if "@" in contact else (contact or None),
         )
+
+        # Fase 5: si el proveedor tiene API, la reserva se crea aquí — el
+        # cliente no sale del chat ni rellena formulario duplicado. None →
+        # link-only (Calendly Free o avería del proveedor).
+        confirmation = None
+        try:
+            confirmation = await self.scheduling.create_booking(request)
+        except Exception as exc:  # noqa: BLE001 - fail closed al enlace
+            log.warning("booking.create_booking_error", error=str(exc))
+        if confirmation is not None:
+            log.info(
+                "booking.created",
+                tenant_id=session.tenant_id,
+                session_id=session.session_id,
+                party_size=request.party_size,
+                date=booking_date.isoformat(),
+                provider=confirmation.provider,
+                event_id=confirmation.event_id,
+            )
+            time_text = session.booking_time.strftime("%H:%M") if session.booking_time else ""
+            contact_note = f" Te llega la confirmación a {request.email}." if request.email else ""
+            return BookingReply(
+                text=(
+                    f"Reserva creada: mesa para {request.party_size} el "
+                    f"{booking_date.strftime('%d/%m/%Y')} a las {time_text} a nombre "
+                    f"de {session.name or 'ti'}.{contact_note}"
+                ),
+                state=BookingState.LINK_SENT,
+            )
+
         availability = await self.scheduling.availability(request)
         if availability.kind == "unavailable":
             log.warning("booking.unexpected_availability", kind=availability.kind)

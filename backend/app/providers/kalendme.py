@@ -19,7 +19,12 @@ from zoneinfo import ZoneInfo
 import httpx
 import structlog
 
-from app.core.ports.scheduling import AvailabilityResult, BookingRequest, Slot
+from app.core.ports.scheduling import (
+    AvailabilityResult,
+    BookingConfirmation,
+    BookingRequest,
+    Slot,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -76,9 +81,56 @@ class KalendmeProvider:
         )
 
     async def booking_link(self, request: BookingRequest) -> str:
-        # Fase 5 PR1: el enlace público sigue siendo la vía de cierre. El PR2
-        # creará la reserva por API (POST calendar-events) tras el "sí".
+        # Enlace público: fallback cuando la API no está disponible.
         return self._booking_url
+
+    async def create_booking(self, request: BookingRequest) -> BookingConfirmation | None:
+        """POST /calendar-events: la reserva se crea en el chat, sin formulario.
+
+        La disponibilidad ya fue contrastada antes del resumen, pero la API
+        re-valida colisiones al crear (error 1068 de KalendMe): una ocupación
+        simultánea degrada al enlace público en lugar de tumbar la reserva.
+        """
+
+        if request.booking_date is None or request.booking_time is None:
+            return None
+        tz = ZoneInfo(self._time_zone)
+        start = datetime.combine(request.booking_date, request.booking_time, tzinfo=tz)
+        guests = [request.email] if request.email else []
+        body = {
+            "title": f"Reserva de mesa ({request.party_size} personas)",
+            "startTimestamp": int(start.timestamp() * 1000),
+            "durationMinutes": self._duration,
+            "guests": guests,
+            "mainGuestName": request.name or "Reserva Pase",
+            "mainGuestTimeZone": self._time_zone,
+            "mainGuestLanguage": "es",
+            "description": (
+                f"Reserva vía Pase para {request.party_size} personas. "
+                f"Contacto: {request.email or request.phone or 'no indicado'}."
+            ),
+        }
+        url = f"{self._base}/api/v1/users/{self._user_id}/calendar-events"
+        try:
+            client = self._client_factory()
+            async with client:
+                response = await client.post(
+                    url, json=body, headers={"Authorization": f"Bearer {self._api_key}"}
+                )
+                response.raise_for_status()
+                data = response.json()
+        except Exception as exc:  # noqa: BLE001 - fail closed al enlace
+            log.warning("kalendme.create_booking_error", error=str(exc))
+            return None
+        event_id = str(data.get("id", "")) or None
+        log.info(
+            "kalendme.booking_created",
+            tenant_id=request.tenant_id,
+            party_size=request.party_size,
+            date=request.booking_date.isoformat(),
+            event_id=event_id,
+        )
+        return BookingConfirmation(provider=self.name, event_id=event_id)
 
     async def _fetch_day_slots(self, day: date) -> list[Slot]:
         """Huecos del link para un día, en la zona horaria del restaurante."""

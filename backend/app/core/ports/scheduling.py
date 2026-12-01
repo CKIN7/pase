@@ -39,9 +39,27 @@ class AvailabilityResult:
     note: str | None = None
 
 
+@dataclass(frozen=True)
+class BookingConfirmation:
+    """Resultado de crear la reserva por API (fase 5). None → sin API."""
+
+    provider: str
+    event_id: str | None = None
+    detail: str | None = None
+
+
 class SchedulingProvider(Protocol):
     name: str
 
     async def availability(self, request: BookingRequest) -> AvailabilityResult: ...
 
     async def booking_link(self, request: BookingRequest) -> str: ...
+
+    async def create_booking(self, request: BookingRequest) -> BookingConfirmation | None:
+        """Crea la reserva si el proveedor tiene API; None → camino link-only.
+
+        El flujo trata None como 'este proveedor no crea reservas' y cae al
+        enlace público. Un error transitorio de red también devuelve None:
+        la reserva nunca se pierde por una avería.
+        """
+        ...
