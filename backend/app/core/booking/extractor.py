@@ -120,9 +120,7 @@ _WEEKDAY_RE = re.compile(
 )
 # 'martes 15' / 'el lunes 14': el número es el día del mes que cae en ese weekday.
 _WEEKDAY_DAY_RE = re.compile(
-    r"\b(el\s+)?(pr[óo]ximo\s+)?(este\s+)?("
-    + "|".join(_WEEKDAYS)
-    + r")\s+(\d{1,2})\b",
+    r"\b(el\s+)?(pr[óo]ximo\s+)?(este\s+)?(" + "|".join(_WEEKDAYS) + r")\s+(\d{1,2})\b",
     re.IGNORECASE,
 )
 
@@ -331,9 +329,7 @@ class DeterministicExtractor:
 
         match = _WEEKDAY_DAY_RE.search(folded)
         if match:
-            resolved = _weekday_with_monthday(
-                today, _WEEKDAYS[match.group(4)], int(match.group(5))
-            )
+            resolved = _weekday_with_monthday(today, _WEEKDAYS[match.group(4)], int(match.group(5)))
             if resolved is not None:
                 return resolved
             # Día imposible (p. ej. 'lunes 31' en un mes sin él): se ignora el

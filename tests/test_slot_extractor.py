@@ -194,6 +194,7 @@ def test_weekday_with_month_day_is_a_concrete_date() -> None:
     resolved = value.booking_date
     # el extractor usa 'hoy' real; comprobamos invariantes, no fecha fija:
     import app.core.booking.extractor as ex
+
     real_today = date.today()
     expected = ex._weekday_with_monthday(real_today, 1, 15)
     assert resolved == expected
