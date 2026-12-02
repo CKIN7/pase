@@ -206,6 +206,9 @@ class _FakeScheduling:
     async def booking_link(self, request: Any) -> str:
         return "https://calendly.example/reserva"
 
+    async def create_booking(self, request: Any) -> Any:
+        return None  # el eval de reservas usa el camino link-only
+
 
 async def _eval_booking_case(case: dict[str, Any]) -> tuple[bool, int]:
     """Un caso booking: slots esperados + flujo hasta el enlace (o handoff).

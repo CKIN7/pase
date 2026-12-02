@@ -44,6 +44,17 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = None
 
     calendly_url: str = "https://calendly.com/tu-restaurante/reserva"
+
+    # Fase 5: agenda con API real. SCHEDULING_PROVIDER=kalendme exige API key,
+    # ids del usuario y del link, y la URL pública del link (fallback link-only).
+    kalendme_api_key: SecretStr | None = None
+    kalendme_user_id: str = ""
+    kalendme_link_id: str = ""
+    kalendme_base_url: str = "https://www.kalendme.com"
+    kalendme_booking_url: str = ""
+    kalendme_time_zone: str = "Europe/Madrid"
+    kalendme_duration_minutes: int = Field(default=90, ge=15, le=240)
+
     booking_max_party_size: int = Field(default=8, ge=1, le=50)
 
     cors_origins: str = "http://localhost:5173"

@@ -2,6 +2,7 @@
 
 from datetime import date, time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -152,6 +153,9 @@ class FakeScheduling:
 
     async def booking_link(self, request: BookingRequest) -> str:
         return "https://calendly.example/reserva?name=Carmen"
+
+    async def create_booking(self, request: BookingRequest) -> Any:
+        return None  # link-only: sin API
 
 
 def _flow(script: list[SlotUpdates]) -> BookingFlow:
@@ -423,3 +427,198 @@ async def test_stuck_resets_when_a_valid_answer_arrives() -> None:
 
     assert "no me cuadra" not in reply.text
     assert "Resumen de tu reserva" in reply.text
+
+
+# ------------------------------- fase 5: la agenda real manda antes del resumen
+
+
+class SlotsScheduling:
+    """Fake de agenda con API real: devuelve huecos concretos."""
+
+    name = "slots-fake"
+
+    def __init__(self, slots: list[time]) -> None:
+        self._slots = slots
+        self.queries: list[Any] = []
+
+    async def availability(self, request: Any) -> Any:
+        from app.core.ports.scheduling import AvailabilityResult, Slot
+
+        self.queries.append(request)
+        return AvailabilityResult(
+            kind="slots",
+            url="https://kalendme.example",
+            slots=[Slot(start=s, duration_minutes=90, available=True) for s in self._slots],
+        )
+
+    async def booking_link(self, request: Any) -> str:
+        return "https://kalendme.example/reserva"
+
+    async def create_booking(self, request: Any) -> Any:
+        from app.core.ports.scheduling import BookingConfirmation
+
+        return BookingConfirmation(provider="kalendme", event_id="evt-1")
+
+
+class FailingCreateScheduling(SlotsScheduling):
+    """Agenda con API cuyo create_booking falla: debe caer al enlace."""
+
+    async def create_booking(self, request: Any) -> Any:
+        raise RuntimeError("kalendme caído")
+
+
+@pytest.mark.asyncio
+async def test_unavailable_time_is_rejected_with_alternatives() -> None:
+    """22:00 pedida, solo hay 20:00 y 20:30: la agenda real manda."""
+
+    scheduling = SlotsScheduling([time(20, 0), time(20, 30)])
+    flow = BookingFlow(
+        store=FakeStore(),
+        extractor=ScriptedExtractor(
+            [
+                SlotUpdates(party_size=2, booking_date=date(2026, 12, 3), booking_time=time(22, 0)),
+                SlotUpdates(name="Carmen"),
+                SlotUpdates(contact="c@example.com"),
+                SlotUpdates(booking_time=time(20, 30)),
+            ]
+        ),
+        scheduling=scheduling,
+    )
+    await flow.handle("sess1", "mesa para 2 el 03/12/2026 a las 22:00")
+    await flow.handle("sess1", "de Carmen")
+    reply = await flow.handle("sess1", "c@example.com")
+
+    assert "A las 22:00 del 03/12/2026 no tenemos mesa libre" in reply.text
+    assert "20:00, 20:30" in reply.text
+    assert reply.state == BookingState.COLLECTING
+
+    # La hora se anuló: la sesión vuelve a preguntar hora, y la nueva pasa.
+    session = flow.store.load("demo", "sess1")
+    assert session.booking_time is None
+    reply = await flow.handle("sess1", "a las 20:30")
+    assert "Resumen de tu reserva" in reply.text
+    assert "20:30" in reply.text
+
+
+@pytest.mark.asyncio
+async def test_available_time_keeps_the_summary() -> None:
+    scheduling = SlotsScheduling([time(22, 0), time(20, 30)])
+    flow = BookingFlow(
+        store=FakeStore(),
+        extractor=ScriptedExtractor(
+            [
+                SlotUpdates(party_size=2, booking_date=date(2026, 12, 3), booking_time=time(22, 0)),
+                SlotUpdates(name="Carmen"),
+                SlotUpdates(contact="c@example.com"),
+            ]
+        ),
+        scheduling=scheduling,
+    )
+    await flow.handle("sess1", "mesa para 2 el 03/12/2026 a las 22:00")
+    await flow.handle("sess1", "de Carmen")
+    reply = await flow.handle("sess1", "c@example.com")
+
+    assert "Resumen de tu reserva" in reply.text
+    assert "no tenemos mesa" not in reply.text
+
+
+@pytest.mark.asyncio
+async def test_day_without_slots_asks_for_another_day() -> None:
+    scheduling = SlotsScheduling([])
+    flow = BookingFlow(
+        store=FakeStore(),
+        extractor=ScriptedExtractor(
+            [
+                SlotUpdates(party_size=2, booking_date=date(2026, 12, 3), booking_time=time(22, 0)),
+                SlotUpdates(name="Carmen"),
+                SlotUpdates(contact="c@example.com"),
+            ]
+        ),
+        scheduling=scheduling,
+    )
+    await flow.handle("sess1", "mesa para 2 el 03/12/2026 a las 22:00")
+    await flow.handle("sess1", "de Carmen")
+    reply = await flow.handle("sess1", "c@example.com")
+
+    assert "no tenemos huecos" in reply.text
+    assert "¿Probamos con otro día?" in reply.text
+
+
+@pytest.mark.asyncio
+async def test_confirmation_creates_the_booking_without_link() -> None:
+    """Con API real: 'ok' → reserva creada en el chat, sin formulario ni enlace."""
+
+    flow = BookingFlow(
+        store=FakeStore(),
+        extractor=ScriptedExtractor(
+            [
+                SlotUpdates(party_size=2, booking_date=date(2026, 12, 9), booking_time=time(14, 0)),
+                SlotUpdates(name="Peter"),
+                SlotUpdates(contact="peter@gmail.com"),
+                SlotUpdates(),
+                SlotUpdates(),
+            ]
+        ),
+        scheduling=SlotsScheduling([time(14, 0)]),
+    )
+    await flow.handle("sess1", "mesa para 2 el 09/12/2026 a las 14:00")
+    await flow.handle("sess1", "de Peter")
+    await flow.handle("sess1", "peter@gmail.com")
+    reply = await flow.handle("sess1", "ok")
+
+    assert reply.link is None
+    assert reply.state == BookingState.LINK_SENT
+    assert "Reserva creada" in reply.text
+    assert "09/12/2026" in reply.text and "14:00" in reply.text
+    assert "Peter" in reply.text
+    assert "Te llega la confirmación a peter@gmail.com" in reply.text
+
+
+@pytest.mark.asyncio
+async def test_create_booking_failure_falls_back_to_link() -> None:
+    """La avería del proveedor no pierde la reserva: enlace de fallback."""
+
+    flow = BookingFlow(
+        store=FakeStore(),
+        extractor=ScriptedExtractor(
+            [
+                SlotUpdates(party_size=2, booking_date=date(2026, 12, 9), booking_time=time(14, 0)),
+                SlotUpdates(name="Peter"),
+                SlotUpdates(contact="peter@gmail.com"),
+                SlotUpdates(),
+                SlotUpdates(),
+            ]
+        ),
+        scheduling=FailingCreateScheduling([time(14, 0)]),
+    )
+    await flow.handle("sess1", "mesa para 2 el 09/12/2026 a las 14:00")
+    await flow.handle("sess1", "de Peter")
+    await flow.handle("sess1", "peter@gmail.com")
+    reply = await flow.handle("sess1", "ok")
+
+    assert reply.link == "https://kalendme.example/reserva"
+    assert "Aquí tienes el enlace" in reply.text
+
+
+@pytest.mark.asyncio
+async def test_offered_slots_are_filtered_by_restaurant_rules() -> None:
+    """Un hueco que nuestras reglas rechazan (08:00) nunca se ofrece."""
+
+    scheduling = SlotsScheduling([time(8, 0), time(20, 30), time(21, 0)])
+    flow = BookingFlow(
+        store=FakeStore(),
+        extractor=ScriptedExtractor(
+            [
+                SlotUpdates(party_size=2, booking_date=date(2026, 12, 3), booking_time=time(22, 0)),
+                SlotUpdates(name="Carmen"),
+                SlotUpdates(contact="c@example.com"),
+            ]
+        ),
+        scheduling=scheduling,
+    )
+    await flow.handle("sess1", "mesa para 2 el 03/12/2026 a las 22:00")
+    await flow.handle("sess1", "de Carmen")
+    reply = await flow.handle("sess1", "c@example.com")
+
+    assert "08:00" not in reply.text  # fuera del horario: ni se menciona
+    assert "20:30, 21:00" in reply.text

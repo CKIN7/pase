@@ -19,11 +19,11 @@ from app.core.rag.retrieval import RetrievalEngine
 from app.core.routing.router import IntentRouter
 from app.deps import Deps
 from app.logging import configure_logging
-from app.providers.calendly import CalendlyLinkProvider
 from app.providers.registry import (
     build_cached_embeddings,
     build_llm,
     build_router_llm,
+    build_scheduling,
     build_vector_store,
 )
 from app.providers.sqlite_booking_store import SQLiteBookingStore
@@ -57,7 +57,7 @@ def build_deps(settings: Settings) -> Deps:
     booking = BookingFlow(
         store=SQLiteBookingStore(settings.database_url.removeprefix("sqlite:///")),
         extractor=DeterministicExtractor(),
-        scheduling=CalendlyLinkProvider(base_url=settings.calendly_url),
+        scheduling=build_scheduling(settings),
     )
 
     return Deps(

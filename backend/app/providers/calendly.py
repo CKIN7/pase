@@ -10,7 +10,11 @@ from urllib.parse import urlencode
 
 import structlog
 
-from app.core.ports.scheduling import AvailabilityResult, BookingRequest
+from app.core.ports.scheduling import (
+    AvailabilityResult,
+    BookingConfirmation,
+    BookingRequest,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -31,6 +35,10 @@ class CalendlyLinkProvider:
 
     async def booking_link(self, request: BookingRequest) -> str:
         return self.booking_link_sync(request)
+
+    async def create_booking(self, request: BookingRequest) -> BookingConfirmation | None:
+        # El plan Free no tiene API: link-only es el único camino (ADR 0003).
+        return None
 
     def booking_link_sync(self, request: BookingRequest) -> str:
         params: dict[str, str] = {}
