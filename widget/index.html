@@ -24,6 +24,9 @@
        El globo verde de abajo es el widget de Pase celebrando <strong>Shadow DOM</strong>:
        sus estilos y su chat no pueden ser tocados por esta página (ni viceversa).</p>
   </main>
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module">
+    import { mount } from "/src/main.tsx";
+    mount({ apiUrl: "/api/chat", startOpen: true });
+  </script>
 </body>
 </html>
