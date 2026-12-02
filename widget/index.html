@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pase — demo del widget embebible</title>
+<style>
+  /* Estilos PROPIOS de la web del restaurante: si el widget está bien aislado,
+     nada de esto le afecta. */
+  body { margin: 0; font-family: Georgia, serif; background: #fff8f0; color: #333; }
+  header { padding: 40px 48px; border-bottom: 2px solid #2f6f3f22; }
+  main { padding: 24px 48px; max-width: 720px; }
+  .bad-candidate { color: #2f6f3f; }
+  h1 { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>La Cazuela de Carment</h1>
+    <p>Cocina castellana en el centro. <span class="bad-candidate">Reserva online.</span></p>
+  </header>
+  <main>
+    <p>Esta página simula la web del restaurante: tipografía y colores propios.
+       El globo verde de abajo es el widget de Pase celebrando <strong>Shadow DOM</strong>:
+       sus estilos y su chat no pueden ser tocados por esta página (ni viceversa).</p>
+  </main>
+  <script type="module">
+    import { mount } from "/src/main.tsx";
+    mount({ apiUrl: "/api/chat", startOpen: true });
+  </script>
+</body>
+</html>
