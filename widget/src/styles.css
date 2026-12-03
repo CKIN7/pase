@@ -29,6 +29,7 @@
 }
 
 .pase-header {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -197,4 +198,31 @@
 .pase-launcher.left {
   right: auto;
   left: 24px;
+}
+
+/* Transparencia IA + RGPD (fase 6): siempre visibles, sin JS extra */
+.pase-ai-badge {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  font-size: 10px;
+  font-style: normal;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.pase-footer {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 6px 12px 10px;
+  font-size: 10.5px;
+  color: #8a8378;
+  background: #ffffff;
+}
+
+.pase-footer a {
+  color: inherit;
+  text-decoration: underline;
 }

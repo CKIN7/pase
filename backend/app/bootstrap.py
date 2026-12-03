@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import structlog
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -11,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine
 
 from app import __version__
+from app.api.ratelimit import RateLimiter, RateLimitMiddleware
 from app.api.routers import admin, chat, health, search, traces
 from app.config import Settings, get_settings
 from app.core.booking.extractor import DeterministicExtractor
@@ -84,14 +86,18 @@ def build_deps(settings: Settings) -> Deps:
     # En PostgreSQL el esquema lo lleva Alembic (migración 0002); en SQLite
     # de dev el propio sink lo crea.
     engine = create_engine(settings.database_url, pool_pre_ping=True)
-    trace_store = (
-        RelationalTraceSink(
+    if settings.enable_traces:
+        trace_store = RelationalTraceSink(
             engine,
             create_schema=not settings.database_url.startswith("postgresql"),
         )
-        if settings.enable_traces
-        else None
-    )
+        # RGPD: las conversaciones auditable no viven para siempre.
+        removed = trace_store.purge_older_than(settings.trace_retention_days)
+        structlog.get_logger(__name__).info(
+            "traces.purged", removed=removed, retention_days=settings.trace_retention_days
+        )
+    else:
+        trace_store = None
 
     return Deps(
         settings=settings,
@@ -128,6 +134,12 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
         redoc_url=None,
     )
     app.state.deps = resolved_deps
+
+    if resolved_settings.rate_limit_per_minute > 0:
+        app.add_middleware(
+            RateLimitMiddleware,
+            limiter=RateLimiter(resolved_settings.rate_limit_per_minute),
+        )
 
     app.add_middleware(
         CORSMiddleware,

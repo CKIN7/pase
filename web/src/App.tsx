@@ -100,6 +100,12 @@ export default function App() {
         <p className="subtitle">
           Cada respuesta con su fuente. Lo que no está en la carta, no sale.
         </p>
+        <p className="ai-disclosure">
+          Soy un asistente de IA del restaurante.{" "}
+          <a href="/api/privacy" target="_blank" rel="noreferrer">
+            Qué guardamos y por cuánto tiempo.
+          </a>
+        </p>
       </header>
 
       <section className="chat" aria-live="polite">

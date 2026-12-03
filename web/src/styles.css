@@ -168,3 +168,14 @@ body {
   color: var(--muted);
   font-style: italic;
 }
+
+/* Transparencia IA + RGPD (fase 6 PR 5) */
+.ai-disclosure {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted, #8a8378);
+}
+.ai-disclosure a {
+  color: inherit;
+  text-decoration: underline;
+}
