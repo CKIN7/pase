@@ -23,11 +23,12 @@ from app.providers.registry import (
     build_cached_embeddings,
     build_llm,
     build_router_llm,
-    build_scheduling,
+    build_scheduling_for_tenant,
     build_vector_store,
 )
 from app.providers.sqlite_booking_store import SQLiteBookingStore
 from app.providers.sqlite_store import SQLiteChunkStore
+from app.providers.tenant_registry import SettingsTenantDirectory, parse_tenants
 
 
 def build_deps(settings: Settings) -> Deps:
@@ -54,11 +55,26 @@ def build_deps(settings: Settings) -> Deps:
         else None
     )
 
-    booking = BookingFlow(
-        store=SQLiteBookingStore(settings.database_url.removeprefix("sqlite:///")),
-        extractor=DeterministicExtractor(),
-        scheduling=build_scheduling(settings),
-    )
+    store = SQLiteBookingStore(settings.database_url.removeprefix("sqlite:///"))
+    extractor = DeterministicExtractor()
+
+    # Multi-tenant: una factoría con caché por tenant. Cada restaurante,
+    # su BookingFlow con su proveedor de agenda; el store es compartido
+    # (la sesión ya va segregada por tenant_id).
+    directory = SettingsTenantDirectory(parse_tenants(settings))
+    booking_cache: dict[str, BookingFlow] = {}
+
+    def booking_factory(tenant_id: str) -> BookingFlow | None:
+        config = directory.get(tenant_id)
+        if config is None:
+            return None
+        if tenant_id not in booking_cache:
+            booking_cache[tenant_id] = BookingFlow(
+                store=store,
+                extractor=extractor,
+                scheduling=build_scheduling_for_tenant(settings, config),
+            )
+        return booking_cache[tenant_id]
 
     return Deps(
         settings=settings,
@@ -68,10 +84,12 @@ def build_deps(settings: Settings) -> Deps:
             llm=llm,
             retrieval=retrieval,
             router=IntentRouter(llm=build_router_llm(settings)),
-            booking=booking,
+            booking_factory=booking_factory,
         ),
         retrieval=retrieval,
         router=IntentRouter(llm=build_router_llm(settings)),
+        booking_factory=booking_factory,
+        tenant_directory=directory,
     )
 
 

@@ -9,7 +9,7 @@ import json
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 from sse_starlette.sse import EventSourceResponse
 
@@ -36,11 +36,24 @@ class ChatRequest(BaseModel):
 
 @router.post("/chat")
 async def chat(
+    request: Request,
     body: ChatRequest,
     deps: Annotated[Deps, Depends(get_deps)],
 ) -> EventSourceResponse:
+    # Multi-tenant: lo resuelve el servidor. La cabecera X-Tenant (para el
+    # widget embebido en cada dominio) solo vale si el directorio la conoce;
+    # si no, caemos al tenant por defecto.
+    header_tenant = request.headers.get("x-tenant", "").strip()
+    tenant_id = deps.settings.default_tenant
+    if header_tenant and deps.tenant_directory is not None:
+        tenant_id = (
+            header_tenant
+            if deps.tenant_directory.get(header_tenant) is not None
+            else deps.settings.default_tenant
+        )
+
     inbound = InboundMessage(
-        tenant_id=deps.settings.default_tenant,
+        tenant_id=tenant_id,
         channel="web",
         text=body.text,
         locale=body.locale,

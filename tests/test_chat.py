@@ -3,6 +3,9 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from app.bootstrap import build_deps, create_app
+from app.config import Settings
+
 
 def parse_sse(raw: str) -> list[tuple[str, dict[str, Any]]]:
     events: list[tuple[str, dict[str, Any]]] = []
@@ -66,3 +69,31 @@ def test_tenant_is_never_taken_from_the_client(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert "otro-restaurante" not in response.text
+
+
+def test_header_x_tenant_resuelto_si_el_directorio_lo_conoce() -> None:
+    """Multi-tenant: X-Tenant válido va al tenant; desconocido cae al default."""
+
+    settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        env="test",
+        answer_provider="echo",
+        log_level="WARNING",
+        tenants_json='[{"tenant_id":"cazuela","display_name":"La Cazuela"}]',
+    )
+    deps = build_deps(settings)
+    assert deps.tenant_directory is not None
+    assert deps.tenant_directory.get("cazuela") is not None
+    # La factory del default existe:
+    assert deps.booking_factory is not None
+    assert deps.booking_factory(settings.default_tenant) is not None
+    assert deps.booking_factory("cazuela") is not None
+
+    app = create_app(settings=settings, deps=deps)
+    with TestClient(app) as c:
+        ok = c.post("/api/chat", json={"text": "hola"}, headers={"X-Tenant": "cazuela"})
+        assert ok.status_code == 200
+        unknown = c.post("/api/chat", json={"text": "hola"}, headers={"X-Tenant": "intruso"})
+        assert unknown.status_code == 200
+        # Y descartamos el leak del header en cualquier respuesta:
+        assert "intruso" not in unknown.text
