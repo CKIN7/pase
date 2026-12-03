@@ -22,6 +22,7 @@ from app.core.rag.retrieval import RetrievalEngine
 from app.core.routing.router import IntentRouter
 from app.deps import Deps
 from app.logging import configure_logging
+from app.providers.database import build_booking_store, build_chunk_store
 from app.providers.registry import (
     build_cached_embeddings,
     build_llm,
@@ -29,8 +30,6 @@ from app.providers.registry import (
     build_scheduling_for_tenant,
     build_vector_store,
 )
-from app.providers.sqlite_booking_store import SQLiteBookingStore
-from app.providers.sqlite_store import SQLiteChunkStore
 from app.providers.tenant_registry import SettingsTenantDirectory, parse_tenants
 
 
@@ -43,7 +42,7 @@ def build_deps(settings: Settings) -> Deps:
         required=REQUIRED_FOR_ANSWER,
     )
 
-    chunk_store = SQLiteChunkStore(settings.database_url.removeprefix("sqlite:///"))
+    chunk_store = build_chunk_store(settings)
     cached_embeddings = build_cached_embeddings(settings, chunk_store)
     vector_store = build_vector_store(settings)
 
@@ -58,7 +57,7 @@ def build_deps(settings: Settings) -> Deps:
         else None
     )
 
-    store = SQLiteBookingStore(settings.database_url.removeprefix("sqlite:///"))
+    store = build_booking_store(settings)
     extractor = DeterministicExtractor()
 
     # Multi-tenant: una factoría con caché por tenant. Cada restaurante,
