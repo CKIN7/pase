@@ -15,6 +15,7 @@ from app.core.ports.llm import LLMProvider
 from app.core.ports.tenant import TenantDirectory
 from app.core.rag.retrieval import RetrievalEngine
 from app.core.routing.router import IntentRouter
+from app.providers.trace_store import TraceStore
 
 
 @dataclass(frozen=True)
@@ -29,3 +30,5 @@ class Deps:
     # directorio para resolver la cabecera X-Tenant.
     booking_factory: Callable[[str], BookingFlow | None] | None = None
     tenant_directory: TenantDirectory | None = None
+    # Panel de trazas (fase 6 PR 3): ver listado/detalle de turnos.
+    trace_store: TraceStore | None = None
