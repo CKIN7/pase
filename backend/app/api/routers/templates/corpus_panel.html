@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pase — corpus</title>
+<style>
+  body { font-family: ui-monospace, monospace; margin: 32px; background: #111; color: #ddd; }
+  h1 { font-size: 18px; }
+  input, button { font-family: inherit; font-size: 13px; background: #1c1c1c; color: #ddd;
+                  border: 1px solid #333; border-radius: 4px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:hover { background: #262626; }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #333; font-size: 13px; }
+  th { color: #888; }
+  #detail { margin-top: 20px; background: #181818; padding: 16px; border-radius: 8px;
+            white-space: pre-wrap; font-size: 13px; }
+  .warn { color: #fd6; }
+</style>
+</head>
+<body>
+<h1>Corpus de Pase</h1>
+<p>
+  Token admin: <input id="token" type="password" placeholder="X-Admin-Token">
+  <button onclick="load()">Ver estado</button>
+</p>
+<table>
+  <thead><tr><th>documento</th><th>idioma</th><th>chunks</th><th>vigente desde</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div id="detail"></div>
+<script>
+function token() { return { "X-Admin-Token": document.getElementById("token").value }; }
+async function load() {
+  const res = await fetch("/api/admin/corpus/" + tenant(), { headers: token() });
+  if (!res.ok) { flash("Error " + res.status); return; }
+  const data = await res.json();
+  const rows = document.getElementById("rows");
+  rows.innerHTML = "";
+  for (const d of data.documents) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${d.path}</td><td>${d.idioma}</td><td>${d.chunks}</td><td>${d.vigente_desde}</td>` +
+      `<td><button onclick="chunks('${d.path}')">chunks</button></td>`;
+    rows.appendChild(tr);
+  }
+  flash(`Total: ${data.chunks_total} chunks en ${data.documents.length} documentos`);
+}
+function tenant() { return localStorage.getItem("pase-tenant") || "demo"; }
+function flash(msg, warn) {
+  document.getElementById("detail").textContent = msg;
+  document.getElementById("detail").className = warn ? "warn" : "";
+}
+async function chunks(path) {
+  const res = await fetch(`/api/admin/corpus/${tenant()}/document?path=${encodeURIComponent(path)}`, { headers: token() });
+  const data = await res.json();
+  const parts = (data.chunks || []).map(c => `#${c.ordinal} ${c.breadcrumb}\n${c.text.slice(0, 200)}`);
+  document.getElementById("detail").textContent = parts.join("\n\n");
+}
+</script>
+</body>
+</html>

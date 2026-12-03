@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine
 
 from app import __version__
-from app.api.routers import chat, health, search, traces
+from app.api.routers import admin, chat, health, search, traces
 from app.config import Settings, get_settings
 from app.core.booking.extractor import DeterministicExtractor
 from app.core.booking.flow import BookingFlow
@@ -109,6 +109,9 @@ def build_deps(settings: Settings) -> Deps:
         booking_factory=booking_factory,
         tenant_directory=directory,
         trace_store=trace_store,
+        vector_store=vector_store,
+        embeddings=cached_embeddings,
+        chunk_store=chunk_store,
     )
 
 
@@ -146,6 +149,7 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
     app.include_router(chat.router, prefix="/api", tags=["chat"])
     app.include_router(search.router, prefix="/api", tags=["search"])
     app.include_router(traces.router, prefix="/api/traces", tags=["traces"])
+    app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
 
     _mount_static(app, resolved_settings)
     return app

@@ -37,6 +37,7 @@ from sqlalchemy.engine import Engine
 
 from app.core.booking.domain import BookingSession, BookingState
 from app.core.ports.trace import TurnTrace
+from app.core.rag.admin import DocumentInfo
 from app.core.rag.domain import Chunk, Document
 
 metadata = MetaData()
@@ -245,6 +246,52 @@ class RelationalChunkStore:
             idioma=row.idioma,
             metadata=json.loads(row.metadata_json or "{}"),
         )
+
+    # --- administración (PR 4) ---
+
+    def documents_for_tenant(self, tenant_id: str) -> list[DocumentInfo]:
+        chunks_count = (
+            select(chunks.c.document_path, func.count().label("chunks"))
+            .where(chunks.c.tenant_id == tenant_id)
+            .group_by(chunks.c.document_path)
+            .subquery()
+        )
+        stmt = (
+            select(documents, func.coalesce(chunks_count.c.chunks, 0))
+            .join(
+                chunks_count,
+                chunks_count.c.document_path == documents.c.path,
+                isouter=True,
+            )
+            .where(documents.c.tenant_id == tenant_id)
+            .order_by(documents.c.path)
+        )
+        with self._engine.connect() as conn:
+            rows = conn.execute(stmt).all()
+        return [
+            DocumentInfo(
+                path=r.path,
+                tenant_id=r.tenant_id,
+                hash=r.hash,
+                seccion=r.seccion,
+                idioma=r.idioma,
+                vigente_desde=r.vigente_desde,
+                chunks=int(r[6]),
+            )
+            for r in rows
+        ]
+
+    def chunks_for_document(self, tenant_id: str, document_path: str) -> list[Chunk]:
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                select(chunks)
+                .where(
+                    chunks.c.tenant_id == tenant_id,
+                    chunks.c.document_path == document_path,
+                )
+                .order_by(chunks.c.ordinal)
+            ).all()
+        return [self._row_to_chunk(row) for row in rows]
 
     # --- caché de embeddings ---
 

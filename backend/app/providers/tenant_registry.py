@@ -9,6 +9,7 @@ de `Settings` siempre existe, aunque `TENANTS_JSON` esté vacío.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import structlog
 
@@ -36,12 +37,18 @@ def parse_tenants(settings: Settings) -> dict[str, TenantConfig]:
             if not isinstance(entry, dict) or "tenant_id" not in entry:
                 raise ConfigurationError("Cada tenant de TENANTS_JSON necesita al menos tenant_id.")
             tenant_id = str(entry["tenant_id"])
+            corpus_root = str(entry.get("corpus_root", "corpus"))
+            if not Path(corpus_root).is_dir():
+                raise ConfigurationError(
+                    f"corpus_root del tenant '{tenant_id}' no existe: {corpus_root}"
+                )
             config = TenantConfig(
                 tenant_id=tenant_id,
                 display_name=str(entry.get("display_name", tenant_id)),
                 scheduling_provider=str(entry.get("scheduling_provider", "calendly_link")),
                 scheduling_url=str(entry.get("scheduling_url", "")),
                 scheduling_extra=dict(entry.get("scheduling_extra", {})),
+                corpus_root=corpus_root,
             )
             tenants[tenant_id] = config
 

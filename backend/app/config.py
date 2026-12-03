@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     static_dir: str = ""
     # Panel de trazas (PR 3). Desactivar con ENABLE_TRACES=false.
     enable_traces: bool = True
+    # Admin de corpus (PR 4). Sin ADMIN_TOKEN el /api/admin queda
+    # deshabilitado (fail closed): no hay atajos sin autenticar.
+    admin_token: SecretStr | None = None
 
     database_url: str = "sqlite:///./data/app.db"
     qdrant_url: str = "http://localhost:6333"
