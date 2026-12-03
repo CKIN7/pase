@@ -10,12 +10,16 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import structlog
 
 from app.core.errors import ProviderError
 from app.core.ports.embedding import EmbeddingProvider
 from app.providers.sqlite_store import SQLiteChunkStore
+
+if TYPE_CHECKING:
+    from app.providers.relational_store import RelationalChunkStore
 
 log = structlog.get_logger(__name__)
 
@@ -25,7 +29,9 @@ class CachedEmbeddings:
 
     name = "cached"
 
-    def __init__(self, inner: EmbeddingProvider, cache: SQLiteChunkStore) -> None:
+    def __init__(
+        self, inner: EmbeddingProvider, cache: RelationalChunkStore | SQLiteChunkStore
+    ) -> None:
         self._inner = inner
         self._cache = cache
         self.model = inner.model

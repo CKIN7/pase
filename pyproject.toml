@@ -16,6 +16,9 @@ dependencies = [
     "qdrant-client>=1.12,<1.13",
     "pyyaml>=6.0.4",
     "tzdata>=2026.6",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.3.9",
 ]
 
 [dependency-groups]
@@ -45,6 +48,9 @@ web = "pnpm -C web dev"
 dev = "python scripts/dev.py"
 ingest = "python scripts/ingest.py"
 eval = "python -m eval.runner"
+"db:upgrade" = "alembic upgrade head"
+"db:downgrade" = "alembic downgrade base"
+"db:revision" = "alembic revision -m"
 "eval:record" = { cmd = "python -m eval.runner --record", env = { EVAL_FIXTURES = "record" } }
 
 [tool.pytest.ini_options]

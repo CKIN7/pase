@@ -14,7 +14,6 @@ from app.core.errors import AppError  # noqa: E402
 from app.core.rag.ingest import IngestService  # noqa: E402
 from app.logging import configure_logging  # noqa: E402
 from app.providers.registry import build_cached_embeddings, build_vector_store  # noqa: E402
-from app.providers.sqlite_store import SQLiteChunkStore  # noqa: E402
 
 
 async def main() -> int:
@@ -25,7 +24,7 @@ async def main() -> int:
     settings = get_settings()
     configure_logging(settings.log_level, json_logs=settings.is_prod)
 
-    cache = SQLiteChunkStore(settings.database_url.removeprefix("sqlite:///"))
+    cache = build_chunk_store(settings)
     embeddings = build_cached_embeddings(settings, cache)
     if embeddings is None:
         print(

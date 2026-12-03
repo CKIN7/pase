@@ -24,6 +24,7 @@ from app.providers.gemini.embed import GeminiEmbeddings
 from app.providers.gemini.llm import GeminiLLM
 from app.providers.kalendme import KalendmeProvider
 from app.providers.qdrant_store import QdrantStore
+from app.providers.relational_store import RelationalChunkStore
 from app.providers.sqlite_store import SQLiteChunkStore
 
 log = structlog.get_logger(__name__)
@@ -122,7 +123,7 @@ def build_embeddings(settings: Settings) -> EmbeddingProvider:
 
 
 def build_cached_embeddings(
-    settings: Settings, cache: SQLiteChunkStore
+    settings: Settings, cache: RelationalChunkStore | SQLiteChunkStore
 ) -> EmbeddingProvider | None:
     """Embeddings con caché; None si el proveedor no está configurado (modo eco)."""
 
