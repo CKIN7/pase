@@ -44,11 +44,12 @@ def test_structured_output_respects_schema() -> None:
     output = asyncio.run(llm.structured(system=PROMPT, user=USER, schema_model=AnswerOutput))
 
     assert isinstance(output, AnswerOutput)
+
     # El contrato es el schema + citas; el vocabulario exacto lo elige el
     # modelo (derivada observada: "tiramisú/tiramisa", "alérgenos/alargenos").
-    _normalize = lambda answer_text: unicodedata.normalize(
-        "NFKD", answer_text.lower()
-    ).encode("ascii", "ignore").decode()
+    def _normalize(answer_text: str) -> str:
+        return unicodedata.normalize("NFKD", answer_text.lower()).encode("ascii", "ignore").decode()
+
     assert "tiramisu" in _normalize(output.answer)
     assert "alergenos" in _normalize(output.answer)
     assert output.citations, "debe citar el chunk del tiramisú"
