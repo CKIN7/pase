@@ -47,7 +47,9 @@ def main() -> int:
             users = users.get("users", users.get("data", []))
         for user in users:
             user_id = user.get("id")
-            print(f"usuario: id={user_id} urlString={user.get('urlString')} name={user.get('name')}")
+            print(
+                f"usuario: id={user_id} urlString={user.get('urlString')} name={user.get('name')}"
+            )
             links_response = httpx.get(
                 f"{base}/api/v1/users/{user_id}/links", headers=headers, timeout=15
             )

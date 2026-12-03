@@ -11,6 +11,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from app.core.rag.admin import DocumentInfo
 from app.core.rag.domain import Chunk, Document
 
 _SCHEMA = """
@@ -145,6 +146,43 @@ class SQLiteChunkStore:
             idioma=row[7],
             metadata=metadata,
         )
+
+    # --- administración (PR 4) ---
+
+    def documents_for_tenant(self, tenant_id: str) -> list[DocumentInfo]:
+        rows = self._conn.execute(
+            """
+            SELECT d.path, d.tenant_id, d.hash, d.seccion, d.idioma, d.vigente_desde,
+                   COUNT(c.chunk_id) AS chunks
+            FROM documents d
+            LEFT JOIN chunks c ON c.document_path = d.path
+            WHERE d.tenant_id = ?
+            GROUP BY d.path
+            ORDER BY d.path
+            """,
+            (tenant_id,),
+        ).fetchall()
+        return [
+            DocumentInfo(
+                path=row[0],
+                tenant_id=row[1],
+                hash=row[2],
+                seccion=row[3],
+                idioma=row[4],
+                vigente_desde=row[5],
+                chunks=int(row[6]),
+            )
+            for row in rows
+        ]
+
+    def chunks_for_document(self, tenant_id: str, document_path: str) -> list[Chunk]:
+        rows = self._conn.execute(
+            "SELECT chunk_id, document_path, tenant_id, ordinal, text, breadcrumb,"
+            " seccion, idioma, metadata_json FROM chunks"
+            " WHERE tenant_id = ? AND document_path = ? ORDER BY ordinal",
+            (tenant_id, document_path),
+        ).fetchall()
+        return [self._row_to_chunk(row) for row in rows]
 
     # --- caché de embeddings ---
 

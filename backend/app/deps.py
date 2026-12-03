@@ -11,8 +11,11 @@ from dataclasses import dataclass
 from app.config import Settings
 from app.core.booking.flow import BookingFlow
 from app.core.orchestrator import Orchestrator
+from app.core.ports.embedding import EmbeddingProvider
 from app.core.ports.llm import LLMProvider
 from app.core.ports.tenant import TenantDirectory
+from app.core.ports.vector_store import VectorStore
+from app.core.rag.admin import AdminChunkRepository
 from app.core.rag.retrieval import RetrievalEngine
 from app.core.routing.router import IntentRouter
 from app.providers.trace_store import TraceStore
@@ -32,3 +35,7 @@ class Deps:
     tenant_directory: TenantDirectory | None = None
     # Panel de trazas (fase 6 PR 3): ver listado/detalle de turnos.
     trace_store: TraceStore | None = None
+    # Admin de corpus (PR 4): reindex usa estos tres.
+    vector_store: VectorStore | None = None
+    embeddings: EmbeddingProvider | None = None
+    chunk_store: AdminChunkRepository | None = None

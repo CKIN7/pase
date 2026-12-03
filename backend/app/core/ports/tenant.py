@@ -23,6 +23,9 @@ class TenantConfig:
     scheduling_url: str = ""
     # Valores específicos del proveedor por tenant (p. ej. KALENDME_USER_ID).
     scheduling_extra: dict[str, str] = field(default_factory=dict)
+    # Raíz del corpus del tenant (fase 6 PR 4). Cada restaurante edita SU
+    # contenido; el tenant por defecto conserva el corpus compartido original.
+    corpus_root: str = "corpus"
 
 
 class TenantDirectory(Protocol):
