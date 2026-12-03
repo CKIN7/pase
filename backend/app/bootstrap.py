@@ -8,9 +8,10 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import create_engine
 
 from app import __version__
-from app.api.routers import chat, health, search
+from app.api.routers import chat, health, search, traces
 from app.config import Settings, get_settings
 from app.core.booking.extractor import DeterministicExtractor
 from app.core.booking.flow import BookingFlow
@@ -30,6 +31,7 @@ from app.providers.registry import (
     build_scheduling_for_tenant,
     build_vector_store,
 )
+from app.providers.relational_store import RelationalTraceSink
 from app.providers.tenant_registry import SettingsTenantDirectory, parse_tenants
 
 
@@ -78,6 +80,19 @@ def build_deps(settings: Settings) -> Deps:
             )
         return booking_cache[tenant_id]
 
+    # Panel de trazas (PR 3): mismo motor que el resto de la persistencia.
+    # En PostgreSQL el esquema lo lleva Alembic (migración 0002); en SQLite
+    # de dev el propio sink lo crea.
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    trace_store = (
+        RelationalTraceSink(
+            engine,
+            create_schema=not settings.database_url.startswith("postgresql"),
+        )
+        if settings.enable_traces
+        else None
+    )
+
     return Deps(
         settings=settings,
         llm=llm,
@@ -87,11 +102,13 @@ def build_deps(settings: Settings) -> Deps:
             retrieval=retrieval,
             router=IntentRouter(llm=build_router_llm(settings)),
             booking_factory=booking_factory,
+            trace_sink=trace_store,
         ),
         retrieval=retrieval,
         router=IntentRouter(llm=build_router_llm(settings)),
         booking_factory=booking_factory,
         tenant_directory=directory,
+        trace_store=trace_store,
     )
 
 
@@ -128,6 +145,7 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
     app.include_router(health.router, prefix="/health", tags=["health"])
     app.include_router(chat.router, prefix="/api", tags=["chat"])
     app.include_router(search.router, prefix="/api", tags=["search"])
+    app.include_router(traces.router, prefix="/api/traces", tags=["traces"])
 
     _mount_static(app, resolved_settings)
     return app

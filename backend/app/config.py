@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # Si apunta a una carpeta con static/web y static/widget, la API sirve
     # el front y el widget (imagen Docker de fase 6). Vacío ⇒ sin estáticos.
     static_dir: str = ""
+    # Panel de trazas (PR 3). Desactivar con ENABLE_TRACES=false.
+    enable_traces: bool = True
 
     database_url: str = "sqlite:///./data/app.db"
     qdrant_url: str = "http://localhost:6333"

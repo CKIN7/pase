@@ -36,6 +36,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 
 from app.core.booking.domain import BookingSession, BookingState
+from app.core.ports.trace import TurnTrace
 from app.core.rag.domain import Chunk, Document
 
 metadata = MetaData()
@@ -78,6 +79,30 @@ embedding_cache = Table(
     Column("cache_key", String, primary_key=True),
     Column("vector", Text, nullable=False),
 )
+
+turn_traces = Table(
+    "turn_traces",
+    metadata,
+    Column("trace_id", String, primary_key=True),
+    Column("message_id", String, nullable=False),
+    Column("session_id", String, nullable=False),
+    Column("tenant_id", String, nullable=False),
+    Column("channel", String, nullable=False),
+    Column("locale", String, nullable=False),
+    Column("kind", String, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("below_threshold", Integer, nullable=False, server_default="0"),
+    Column("citations_json", Text, nullable=False, server_default="[]"),
+    Column("removed_citations", Integer, nullable=False, server_default="0"),
+    Column("error_code", String, nullable=True),
+    Column("prompt_hash", String, nullable=True),
+    Column("model_label", String, nullable=True),
+    # created_at ISO-8601 con zona: ordenable como texto en ambos motores.
+    Column("created_at", String, nullable=False),
+)
+
+Index("idx_turn_traces_tenant_created", turn_traces.c.tenant_id, turn_traces.c.created_at)
 
 booking_sessions = Table(
     "booking_sessions",
@@ -295,3 +320,108 @@ class RelationalBookingStore:
         )
         with self._engine.begin() as conn:
             conn.execute(stmt)
+
+
+class RelationalTraceSink:
+    """TurnTrace → tabla turn_traces (SQLite y PostgreSQL, mismo código)."""
+
+    def __init__(self, engine: Engine, *, create_schema: bool = False) -> None:
+        self._engine = engine
+        if create_schema:
+            create_tables(engine)
+
+    async def record(self, trace: TurnTrace) -> None:
+        stmt = _on_conflict(
+            self._engine,
+            turn_traces,
+            {
+                "trace_id": trace.trace_id,
+                "message_id": trace.message_id,
+                "session_id": trace.session_id,
+                "tenant_id": trace.tenant_id,
+                "channel": trace.channel,
+                "locale": trace.locale,
+                "kind": trace.kind,
+                "question": trace.question,
+                "answer": trace.answer,
+                "below_threshold": int(trace.below_threshold),
+                "citations_json": json.dumps(trace.citations, ensure_ascii=False),
+                "removed_citations": trace.removed_citations,
+                "error_code": trace.error_code,
+                "prompt_hash": trace.prompt_hash,
+                "model_label": trace.model_label,
+                "created_at": trace.created_at.isoformat(),
+            },
+        )
+        with self._engine.begin() as conn:
+            conn.execute(stmt)
+
+    def list_traces(
+        self,
+        tenant_id: str | None = None,
+        limit: int = 50,
+        kind: str | None = None,
+    ) -> list[dict[str, Any]]:
+        stmt = select(
+            turn_traces.c.trace_id,
+            turn_traces.c.message_id,
+            turn_traces.c.session_id,
+            turn_traces.c.tenant_id,
+            turn_traces.c.kind,
+            turn_traces.c.question,
+            turn_traces.c.answer,
+            turn_traces.c.below_threshold,
+            turn_traces.c.removed_citations,
+            turn_traces.c.model_label,
+            turn_traces.c.created_at,
+        ).order_by(turn_traces.c.created_at.desc())
+        if tenant_id is not None:
+            stmt = stmt.where(turn_traces.c.tenant_id == tenant_id)
+        if kind is not None:
+            stmt = stmt.where(turn_traces.c.kind == kind)
+        stmt = stmt.limit(limit)
+
+        with self._engine.connect() as conn:
+            rows = conn.execute(stmt).all()
+        return [
+            {
+                "trace_id": r.trace_id,
+                "message_id": r.message_id,
+                "session_id": r.session_id,
+                "tenant_id": r.tenant_id,
+                "kind": r.kind,
+                "question": r.question,
+                "answer": r.answer,
+                "below_threshold": bool(r.below_threshold),
+                "removed_citations": r.removed_citations,
+                "model_label": r.model_label,
+                "created_at": r.created_at,
+            }
+            for r in rows
+        ]
+
+    def get_trace(self, trace_id: str) -> dict[str, Any] | None:
+        with self._engine.connect() as conn:
+            row = conn.execute(
+                select(turn_traces).where(turn_traces.c.trace_id == trace_id)
+            ).first()
+        if row is None:
+            return None
+        return {
+            "trace_id": row.trace_id,
+            "message_id": row.message_id,
+            "session_id": row.session_id,
+            "tenant_id": row.tenant_id,
+            "channel": row.channel,
+            "locale": row.locale,
+            "kind": row.kind,
+            "question": row.question,
+            "answer": row.answer,
+            "below_threshold": bool(row.below_threshold),
+            "citations": json.loads(row.citations_json or "[]"),
+            "removed_citations": row.removed_citations,
+            "error_code": row.error_code,
+            "prompt_hash": row.prompt_hash,
+            "model_label": row.model_label,
+            "created_at": row.created_at,
+        }

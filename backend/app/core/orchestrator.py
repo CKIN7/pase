@@ -29,6 +29,7 @@ from app.core.contracts import (
 )
 from app.core.errors import AppError
 from app.core.ports.llm import LLMProvider
+from app.core.ports.trace import TraceKind, TraceSink, TurnTrace
 from app.core.prompts.loader import load_prompt, prompt_hash
 from app.core.rag.answer_schema import AnswerOutput
 from app.core.rag.context import build_context
@@ -70,8 +71,50 @@ class Orchestrator:
     booking: BookingFlow | None = None
     # Multi-tenant: una factoría por tenant_id tiene precedencia sobre `booking`.
     booking_factory: Callable[[str], BookingFlow | None] | None = None
+    # Trazas de auditoría (fase 6 PR 3): escritura best-effort del sink;
+    # nunca tumba el turno.
+    trace_sink: TraceSink | None = None
     _prompt: str = ""  # set en __post_init__
     prompt_hash: str = ""
+
+    async def _record(self, trace: TurnTrace) -> None:
+        if self.trace_sink is None:
+            return
+        try:
+            await self.trace_sink.record(trace)
+        except Exception:  # noqa: BLE001 - el sink nunca tumba un turno
+            log.exception("turn.trace_sink_error", trace_id=trace.trace_id)
+
+    def _trace(
+        self,
+        trace_id: str,
+        message_id: str,
+        inbound: InboundMessage,
+        kind: TraceKind,
+        answer: str,
+        *,
+        below_threshold: bool = False,
+        citations: list[dict[str, str]] | None = None,
+        removed_count: int = 0,
+        error_code: str | None = None,
+    ) -> TurnTrace:
+        return TurnTrace(
+            trace_id=trace_id,
+            message_id=message_id,
+            session_id=inbound.session_id,
+            tenant_id=inbound.tenant_id,
+            channel=inbound.channel,
+            locale=inbound.locale,
+            kind=kind,
+            question=inbound.text,
+            answer=answer,
+            below_threshold=below_threshold,
+            citations=citations or [],
+            removed_citations=removed_count,
+            error_code=error_code,
+            prompt_hash=self.prompt_hash,
+            model_label=f"{self.llm.name}:{self.llm.model}",
+        )
 
     def _booking_for(self, tenant_id: str) -> BookingFlow | None:
         if self.booking_factory is not None:
@@ -168,6 +211,15 @@ class Orchestrator:
                         contact_label=info.contact_label,
                         contact_url=info.contact_url,
                     )
+                await self._record(
+                    self._trace(
+                        trace_id,
+                        message_id,
+                        inbound,
+                        kind="handoff" if reply.wants_handoff else "booking",
+                        answer=reply.text,
+                    )
+                )
                 yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
                 log.info("turn.booking", trace_id=trace_id, state=reply.state.value)
                 return
@@ -183,6 +235,15 @@ class Orchestrator:
                         contact_label=info.contact_label,
                         contact_url=info.contact_url,
                     )
+                    await self._record(
+                        self._trace(
+                            trace_id,
+                            message_id,
+                            inbound,
+                            kind="handoff",
+                            answer=info.message,
+                        )
+                    )
                     yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
                     log.info("turn.handoff", trace_id=trace_id, reason="complaint")
                     return
@@ -190,6 +251,15 @@ class Orchestrator:
                     if booking is None:
                         # Sin flujo de reserva configurado: honesto, no improvisa.
                         yield TokenEvent(text=BOOKING_ACK)
+                        await self._record(
+                            self._trace(
+                                trace_id,
+                                message_id,
+                                inbound,
+                                kind="booking_ack",
+                                answer=BOOKING_ACK,
+                            )
+                        )
                         yield DoneEvent(
                             message_id=message_id, trace_id=trace_id, session_id=session_id
                         )
@@ -211,6 +281,15 @@ class Orchestrator:
                             contact_url=None,
                         )
                         log.info("turn.handoff", trace_id=trace_id, reason=reply.handoff)
+                    await self._record(
+                        self._trace(
+                            trace_id,
+                            message_id,
+                            inbound,
+                            kind="handoff" if reply.wants_handoff else "booking",
+                            answer=reply.text,
+                        )
+                    )
                     yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
                     log.info("turn.booking", trace_id=trace_id, state=reply.state.value)
                     return
@@ -242,6 +321,38 @@ class Orchestrator:
                         snippet=chunk.text[:280],
                     )
 
+            shown_citations = []
+            if resolution.validated and not resolution.below_threshold:
+                for citation in resolution.validated.citations:
+                    chunk = next(
+                        (c for c in resolution.chunks if c.chunk_id == citation.chunk_id),
+                        None,
+                    )
+                    if chunk is not None:
+                        shown_citations.append(
+                            {
+                                "chunk_id": chunk.chunk_id,
+                                "source": chunk.source,
+                                "section": chunk.section or "",
+                                "snippet": chunk.text[:280],
+                            }
+                        )
+            await self._record(
+                self._trace(
+                    trace_id,
+                    message_id,
+                    inbound,
+                    kind="rag",
+                    answer=resolution.answer,
+                    below_threshold=resolution.below_threshold,
+                    citations=shown_citations,
+                    # ValidatedAnswer.removed_citations es un recuento (int);
+                    # el detalle por chunk lo reconstruye el propio registro.
+                    removed_count=(
+                        resolution.validated.removed_citations if resolution.validated else 0
+                    ),
+                )
+            )
             yield DoneEvent(message_id=message_id, trace_id=trace_id, session_id=session_id)
             log.info(
                 "turn.done",
@@ -254,9 +365,29 @@ class Orchestrator:
             )
         except AppError as exc:
             log.warning("turn.provider_error", trace_id=trace_id, code=exc.code)
+            await self._record(
+                self._trace(
+                    trace_id,
+                    message_id,
+                    inbound,
+                    kind="error",
+                    answer=exc.message,
+                    error_code=exc.code,
+                )
+            )
             yield ErrorEvent(code=exc.code, message=exc.message, trace_id=trace_id)
         except Exception:  # noqa: BLE001 - el borde debe degradar, no tumbar el stream
             log.exception("turn.unexpected_error", trace_id=trace_id)
+            await self._record(
+                self._trace(
+                    trace_id,
+                    message_id,
+                    inbound,
+                    kind="error",
+                    answer="Ha ocurrido un error inesperado.",
+                    error_code="internal_error",
+                )
+            )
             yield ErrorEvent(
                 code="internal_error",
                 message="Ha ocurrido un error inesperado.",

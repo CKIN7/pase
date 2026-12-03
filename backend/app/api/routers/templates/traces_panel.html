@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pase — trazas</title>
+<style>
+  body { font-family: ui-monospace, monospace; margin: 32px; background: #111; color: #ddd; }
+  h1 { font-size: 18px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #333; font-size: 13px; }
+  th { color: #888; }
+  tr { cursor: pointer; }
+  tr:hover { background: #1c1c1c; }
+  .kind { font-weight: bold; }
+  .kind.error { color: #f66; } .kind.rag { color: #6cf; } .kind.booking { color: #6c6; }
+  .kind.handoff { color: #fd6; } .kind.booking_ack { color: #999; }
+  #detail { margin-top: 24px; background: #181818; padding: 16px; border-radius: 8px; white-space: pre-wrap; font-size: 13px; }
+  .cit { color: #6cf; }
+</style>
+</head>
+<body>
+<h1>Trazas de Pase <span id="limit-note"></span></h1>
+<table>
+  <thead><tr><th>fecha</th><th>tenant</th><th>kind</th><th>pregunta</th><th>respuesta</th><th>citas</th><th>modelo</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div id="detail">Selecciona una fila para ver el detalle.</div>
+<script>
+document.getElementById('limit-note').textContent = '(últimos 50, clic para detalle)';
+async function load() {
+  const res = await fetch('/api/traces?limit=50');
+  const data = await res.json();
+  const rows = document.getElementById('rows');
+  for (const t of data.traces) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${t.created_at}</td><td>${t.tenant_id}</td>` +
+      `<td class="kind ${t.kind}">${t.kind}</td>` +
+      `<td>${(t.question || '').slice(0, 60)}</td>` +
+      `<td>${(t.answer || '').slice(0, 80)}</td>` +
+      `<td>${t.citations_count ?? 0}</td><td>${t.model_label}</td>`;
+    tr.onclick = () => show(t.trace_id);
+    rows.appendChild(tr);
+  }
+}
+async function show(id) {
+  const res = await fetch('/api/traces/' + id);
+  const t = await res.json();
+  const d = document.getElementById('detail');
+  const citas = (t.citations || []).map(c => `- [${c.source}] ${c.section} :: ${c.snippet}`).join('\\n');
+  d.innerHTML =
+    `<b>${t.kind}</b> · ${t.created_at} · sesión ${t.session_id} · tenant ${t.tenant_id}\\n\\n` +
+    `FQ: ${t.question}\\n\\nAns: ${t.answer}\\n\\nPROMPT ${t.prompt_hash} · modelo ${t.model_label}\\n` +
+    `apagadas por debajo del umbral: ${t.below_threshold} - citas retiradas: ${t.removed_citations}\\n\\n` +
+    `CITAS:\\n<span class="cit">${citas}</span>`;
+}
+load();
+</script>
+</body>
+</html>
