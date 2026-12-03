@@ -29,6 +29,9 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 COPY backend/app/ app/
+# Migraciones viajan con la imagen: el despliegue ejecuta alembic upgrade head.
+COPY alembic.ini .
+COPY migrations/ ./migrations/
 
 # --- Stage 3: runtime mínimo ---
 FROM python:3.12-slim AS runtime
@@ -40,6 +43,8 @@ RUN mkdir /app/data \
     && chown pase:pase /app/data
 WORKDIR /app
 COPY --from=backend /app/app /app/app
+COPY --from=backend /app/alembic.ini /app/alembic.ini
+COPY --from=backend /app/migrations /app/migrations
 COPY --from=backend /app/.venv /app/.venv
 # Los estáticos del front y del widget viajan en la imagen:
 COPY --from=front /build/web/dist /app/static/web

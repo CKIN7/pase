@@ -83,6 +83,18 @@ async def corpus_status(
     }
 
 
+@router.get("/metrics", summary="Uso y coste: turnos por día/tenant/modelo")
+async def metrics(
+    deps: Annotated[Deps, Depends(get_deps)],
+    days: Annotated[int, Query(ge=1, le=31)] = 7,
+    x_admin_token: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    _require_admin(deps, x_admin_token)
+    if deps.trace_store is None:
+        return {"series": []}
+    return {"series": deps.trace_store.stats_by_day(days)}
+
+
 @router.get(
     "/corpus/{tenant_id}/view",
     response_class=HTMLResponse,

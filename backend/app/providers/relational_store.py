@@ -403,6 +403,43 @@ class RelationalTraceSink:
         with self._engine.begin() as conn:
             conn.execute(stmt)
 
+    def stats_by_day(self, days: int = 7) -> list[dict[str, Any]]:
+        """Métrica de coste/uso (PR 6): turnos por día y tenant.
+
+        `created_at` es ISO-8601 clasificable como texto: substr fechado
+        funciona igual en SQLite y PostgreSQL sin depender de dialectos.
+        """
+
+        from datetime import UTC, datetime, timedelta
+
+        from sqlalchemy import func
+
+        cutoff = (datetime.now(UTC) - timedelta(days=days)).date().isoformat()
+        day = func.substr(turn_traces.c.created_at, 1, 10).label("day")
+        stmt = (
+            select(
+                day,
+                turn_traces.c.tenant_id,
+                turn_traces.c.model_label,
+                func.count().label("turns"),
+            )
+            .where(turn_traces.c.created_at >= cutoff)
+            .group_by(day, turn_traces.c.tenant_id, turn_traces.c.model_label)
+            .order_by(day.desc())
+            .limit(200)
+        )
+        with self._engine.connect() as conn:
+            rows = conn.execute(stmt).all()
+        return [
+            {
+                "day": r.day,
+                "tenant_id": r.tenant_id,
+                "model_label": r.model_label,
+                "turns": int(r.turns),
+            }
+            for r in rows
+        ]
+
     def purge_older_than(self, retention_days: int) -> int:
         """Borra trazas más viejas que los días de retención (RGPD)."""
 
