@@ -11,7 +11,7 @@ from sqlalchemy import engine_from_config, pool
 # backend/ entra en sys.path para importar `app.*` (los stores definen el esquema).
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from alembic.config import Config as _AlembicConfig
 

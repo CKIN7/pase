@@ -1,6 +1,7 @@
 """Contrato del adaptador GeminiLLM (live; requiere GEMINI_API_KEY)."""
 
 import asyncio
+import unicodedata
 
 import pytest
 
@@ -43,7 +44,14 @@ def test_structured_output_respects_schema() -> None:
     output = asyncio.run(llm.structured(system=PROMPT, user=USER, schema_model=AnswerOutput))
 
     assert isinstance(output, AnswerOutput)
-    assert "tiramisú" in output.answer.lower()
+
+    # El contrato es el schema + citas; el vocabulario exacto lo elige el
+    # modelo (derivada observada: "tiramisú/tiramisa", "alérgenos/alargenos").
+    def _normalize(answer_text: str) -> str:
+        return unicodedata.normalize("NFKD", answer_text.lower()).encode("ascii", "ignore").decode()
+
+    assert "tiramisu" in _normalize(output.answer)
+    assert "alergenos" in _normalize(output.answer)
     assert output.citations, "debe citar el chunk del tiramisú"
     assert all(c.chunk_id in {"c_c1"} for c in output.citations)
     assert not output.insufficient_context

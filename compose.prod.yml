@@ -1,26 +1,117 @@
-# Stack de producción local (fase 6 PR 1): la misma imagen que irá al VPS.
+# Stack de producción (fase 6 PR 6): Postgres + migraciones + API + HTTPS.
 #
-#   docker compose -f compose.prod.yml up --build
+#   cp .env.example .env (rellena secretos) && docker compose -f compose.prod.yml up -d --build
 #
-# El API cumple PASE_STATIC (montado por create_app) y sirve web + widget.
-# Sin Gemini/Qdrant configurados, el chat corre en modo eco: suficiente para
-# verificar despliegue, health, chat y entrega del widget sin ninguna key.
+# La migración corre como su propio servicio y la API no arranca hasta
+# que el esquema está al día (depends_on con condición).
+# Caddy termina HTTPS (Let's Encrypt renovación automática) cuando
+# PASE_DOMAIN está en DNS; para tests locales publica la API en :8001
+# directamente.
+
+x-api-env: &api-env
+  environment: &api-env-vars
+    ENV: prod
+    LOG_LEVEL: INFO
+    STATIC_DIR: /app/static
+    DATABASE_URL: postgresql+psycopg://pase:${POSTGRES_PASSWORD:?pon POSTGRES_PASSWORD en .env}@db:5432/pase
+    QDRANT_URL: http://qdrant:6333
+    GEMINI_API_KEY: ${GEMINI_API_KEY:?falta GEMINI_API_KEY en .env}
+    ANSWER_PROVIDER: ${ANSWER_PROVIDER:-gemini}
+    ANSWER_MODEL: ${ANSWER_MODEL:-gemini-3.8-flash}
+    ROUTER_PROVIDER: ${ROUTER_PROVIDER:-gemini}
+    ROUTER_MODEL: ${ROUTER_MODEL:-gemini-3.8-flash-lite}
+    EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-gemini}
+    EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-001}
+    ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    KALENDME_API_KEY: ${KALENDME_API_KEY:-}
+    KALENDME_TIME_ZONE: ${KALENDME_TIME_ZONE:-Europe/Madrid}
+    DEFAULT_TENANT: ${DEFAULT_TENANT:-demo}
+    TENANTS_JSON: ${TENANTS_JSON:-}
+    RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
+    TRACE_RETENTION_DAYS: ${TRACE_RETENTION_DAYS:-30}
 
 services:
-  api:
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-pase}-api:latest
     build: .
+    <<: *api-env
     environment:
-      ENV: dev # en el VPS real, prod + gemini + .env de secretos
-      LOG_LEVEL: INFO
-      ANSWER_PROVIDER: echo
-      ROUTER_PROVIDER: echo
-      EMBEDDINGS_PROVIDER: echo
-      STATIC_DIR: /app/static
-      DEFAULT_TENANT: demo
-    ports:
-      - "8001:8000"
+      <<: *api-env-vars
+    command: alembic upgrade head
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
 
+  api:
+    image: ${COMPOSE_PROJECT_NAME:-pase}-api:latest
+    <<: *api-env
+    environment:
+      <<: *api-env-vars
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --app-dir /app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_started
+    expose:
+      - "8000"
   qdrant:
     image: qdrant/qdrant:latest
+    volumes:
+      - pase-qdrant-vectors:/qdrant/storage
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pase
+      POSTGRES_DB: pase
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?pon POSTGRES_PASSWORD en .env}
+    volumes:
+      - pase-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pase -d pase"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
     ports:
-      - "6334:6333"
+      - "80:80"
+      - "443:443"
+    environment:
+      PASE_DOMAIN: ${PASE_DOMAIN:-} # vacío ⇒ solo :80 en local
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-certs:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  backup:
+    image: postgres:16-alpine
+    <<: *api-env
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?pon POSTGRES_PASSWORD en .env}
+    entrypoint: >
+      sh -c "while true; do
+      pg_dump -h db -U pase pase -Fc -f /backups/pase-$$$(date +%F).dump &&
+      find /backups -name 'pase-*.dump' -mtime +14 -delete;
+      sleep 86400; done"
+    volumes:
+      - pase-backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pase-postgres:
+  pase-qdrant-vectors:
+  pase-backups:
+  caddy-certs:
+  caddy-config:

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -282,3 +283,55 @@ class TestStoresAdmin:
         docs = store.documents_for_tenant("demo")
         assert docs[0].chunks == 2
         assert len(store.chunks_for_document("demo", "es/menu.md")) == 2
+
+
+class TestMetricasCoste:
+    def test_stats_por_dia_tenant_modelo(self, tmp_path: Path) -> None:
+        from datetime import UTC, datetime, timedelta
+
+        from app.core.ports.trace import TurnTrace
+        from app.providers.relational_store import RelationalTraceSink
+
+        settings = _settings(tmp_path)
+        deps = build_deps(settings)
+        sink = RelationalTraceSink(
+            create_engine(f"sqlite:///{tmp_path / 'metrics.db'}"),
+            create_schema=True,
+        )
+
+        def trace(trace_id: str, tenant: str, days: int) -> TurnTrace:
+            return TurnTrace(
+                trace_id=trace_id,
+                message_id=f"m-{trace_id}",
+                session_id="s",
+                tenant_id=tenant,
+                channel="web",
+                locale="es",
+                kind="rag",
+                question="q",
+                answer="a",
+                below_threshold=False,
+                prompt_hash="p",
+                model_label="gemini:gemini-3.8-flash",
+                created_at=datetime.now(UTC) - timedelta(days=days),
+            )
+
+        asyncio.run(sink.record(trace("hoy", "cazuela", 0)))
+        asyncio.run(sink.record(trace("ayer", "demo", 1)))
+        asyncio.run(sink.record(trace("ayer2", "cazuela", 1)))
+        asyncio.run(sink.record(trace("vieja", "demo", 20)))
+
+        app = create_app(
+            settings=settings,
+            deps=replace(deps, trace_store=sink, chunk_store=sink),
+        )
+        with TestClient(app) as client:
+            res = client.get("/api/admin/metrics?days=7", headers={"X-Admin-Token": TOKEN})
+            assert res.status_code == 200
+            series = res.json()["series"]
+            # solo la ventana de 7 días: 3 grupos (hoy/cazuela, ayer/demo, ayer/cazuela)
+            total_turns = sum(s["turns"] for s in series)
+            assert total_turns == 3
+            assert all(s["model_label"] == "gemini:gemini-3.8-flash" for s in series)
+            tenants = {s["tenant_id"] for s in series}
+            assert tenants == {"cazuela", "demo"}

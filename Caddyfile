@@ -1,0 +1,13 @@
+# Terminación HTTPS de Pase (fase 6 PR 6).
+# Con PASE_DOMAIN en el .env, Caddy engages Let's Encrypt automático.
+# Sin dominio (tests locales), falla al :80 del host vía compose.
+#
+# {$PASE_DOMAIN} se interpola por Caddy; si viene vacío, el site sólo
+# ofrece HTTP en el puerto 80 (sin LE apuntando al dominio real).
+
+{$PASE_DOMAIN::80} {
+	encode zstd gzip
+
+	# API y widget suben la misma imagen
+	reverse_proxy api:8000
+}

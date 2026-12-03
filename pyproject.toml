@@ -54,6 +54,7 @@ eval = "python -m eval.runner"
 "eval:record" = { cmd = "python -m eval.runner --record", env = { EVAL_FIXTURES = "record" } }
 
 [tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["backend"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
