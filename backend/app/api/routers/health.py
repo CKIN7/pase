@@ -58,3 +58,28 @@ async def readiness(deps: Annotated[Deps, Depends(get_deps)]) -> JSONResponse:
         status_code=200 if healthy else 503,
         content={"status": _OK if healthy else "degraded", "checks": checks},
     )
+
+
+@router.get("/privacy", summary="Qué guardamos y por cuánto tiempo (RGPD)")
+async def privacy(deps: Annotated[Deps, Depends(get_deps)]) -> dict[str, object]:
+    return {
+        "assistant": "Pase es un asistente de IA del restaurante.",
+        "data_stored": [
+            {
+                "what": "Reservas (nombre y contacto que tú escribes)",
+                "why": "crear la reserva en el calendario del restaurante",
+                "retention": "lo que marque el restaurante",
+            },
+            {
+                "what": "Conversaciones con fines de auditoría de respuestas",
+                "why": "verificar citas y mejorar el servicio",
+                "retention": (
+                    f"{deps.settings.trace_retention_days} días"
+                    if deps.settings.enable_traces
+                    else "no se guardan"
+                ),
+            },
+        ],
+        "no_cookies_tracking": True,
+        "contacto": "escríbenos en el email del restaurante",
+    }

@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     # Admin de corpus (PR 4). Sin ADMIN_TOKEN el /api/admin queda
     # deshabilitado (fail closed): no hay atajos sin autenticar.
     admin_token: SecretStr | None = None
+    # Rate limit por IP sobre /api/chat y /api/search (0 = sin límite).
+    rate_limit_per_minute: int = Field(default=60, ge=0)
+    # RGPD: cuántos días viven las trazas de conversación. El sink purga
+    # lo vencido al arrancar y en cada despliegue (cron del VPS llega con PR 6).
+    trace_retention_days: int = Field(default=30, ge=1)
 
     database_url: str = "sqlite:///./data/app.db"
     qdrant_url: str = "http://localhost:6333"
@@ -69,7 +74,6 @@ class Settings(BaseSettings):
     booking_max_party_size: int = Field(default=8, ge=1, le=50)
 
     cors_origins: str = "http://localhost:5173"
-    rate_limit_per_minute: int = Field(default=30, gt=0)
     eval_fixtures: FixturesMode = "off"
 
     @computed_field  # type: ignore[prop-decorator]

@@ -14,7 +14,7 @@ guardan como JSON textual: portable entre dialectos sin tipos binarios
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 from typing import Any
 
 from sqlalchemy import (
@@ -402,6 +402,25 @@ class RelationalTraceSink:
         )
         with self._engine.begin() as conn:
             conn.execute(stmt)
+
+    def purge_older_than(self, retention_days: int) -> int:
+        """Borra trazas más viejas que los días de retención (RGPD)."""
+
+        from datetime import timedelta
+
+        from sqlalchemy import func
+
+        cutoff = (datetime.now(UTC) - timedelta(days=retention_days)).isoformat()
+        with self._engine.begin() as conn:
+            row = conn.execute(
+                select(func.count())
+                .select_from(turn_traces)
+                .where(turn_traces.c.created_at < cutoff)
+            ).first()
+            n = row[0] if row is not None else 0
+            if n:
+                conn.execute(delete(turn_traces).where(turn_traces.c.created_at < cutoff))
+        return int(n)
 
     def list_traces(
         self,

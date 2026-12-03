@@ -122,6 +122,8 @@ export function ChatPanel({ apiUrl, compact, side = "right" }: WidgetOptions) {
       <header class="pase-header">
         <strong>Pase</strong>
         <span class="pase-tagline">Lo que no está en la carta, no sale</span>
+        {/* Transparencia IA (RGPD, fase 6): siempre visible en el header. */}
+        <em class="pase-ai-badge">IA</em>
       </header>
 
       <section class="pase-messages" aria-live="polite">
@@ -182,6 +184,13 @@ export function ChatPanel({ apiUrl, compact, side = "right" }: WidgetOptions) {
           {busy ? "…" : "Enviar"}
         </button>
       </form>
+
+      <footer class="pase-footer">
+        <span class="pase-ai-disclosure">Soy un asistente de IA del restaurante.</span>
+        <a class="pase-privacy" href="/api/privacy" target="_blank" rel="noreferrer">
+          Privacidad
+        </a>
+      </footer>
     </div>
   );
 }
