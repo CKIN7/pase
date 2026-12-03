@@ -1,0 +1,26 @@
+# Stack de producción local (fase 6 PR 1): la misma imagen que irá al VPS.
+#
+#   docker compose -f compose.prod.yml up --build
+#
+# El API cumple PASE_STATIC (montado por create_app) y sirve web + widget.
+# Sin Gemini/Qdrant configurados, el chat corre en modo eco: suficiente para
+# verificar despliegue, health, chat y entrega del widget sin ninguna key.
+
+services:
+  api:
+    build: .
+    environment:
+      ENV: dev # en el VPS real, prod + gemini + .env de secretos
+      LOG_LEVEL: INFO
+      ANSWER_PROVIDER: echo
+      ROUTER_PROVIDER: echo
+      EMBEDDINGS_PROVIDER: echo
+      STATIC_DIR: /app/static
+      DEFAULT_TENANT: demo
+    ports:
+      - "8001:8000"
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6334:6333"

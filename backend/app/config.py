@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # Multi-tenant: declaracion JSON de los demás restaurantes (fase 6 PR 0).
     tenants_json: str = ""
 
+    # Si apunta a una carpeta con static/web y static/widget, la API sirve
+    # el front y el widget (imagen Docker de fase 6). Vacío ⇒ sin estáticos.
+    static_dir: str = ""
+
     database_url: str = "sqlite:///./data/app.db"
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection_prefix: str = "chunks"

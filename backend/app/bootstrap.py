@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api.routers import chat, health, search
@@ -126,7 +129,38 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
     app.include_router(health.router, prefix="/health", tags=["health"])
     app.include_router(chat.router, prefix="/api", tags=["chat"])
     app.include_router(search.router, prefix="/api", tags=["search"])
+
+    _mount_static(app, resolved_settings)
     return app
+
+
+def _mount_static(app: FastAPI, settings: Settings) -> None:
+    """Sirve web/ y widget/ si STATIC_DIR está configurado (imagen Docker).
+
+    El widget queda en /widget/pase-widget.js para las dos líneas del embed
+    (docs/widget-embed.md). En local, STATIC_DIR va vacío: el front corre su
+    propio Vite.
+    """
+
+    root = Path(settings.static_dir) if settings.static_dir else None
+    if root is None or not root.is_dir():
+        return
+
+    web_dist = root / "web"
+    widget_dist = root / "widget"
+    if (web_dist / "index.html").is_file():
+        app.mount(
+            "/assets",
+            StaticFiles(directory=web_dist / "assets"),
+            name="web-assets",
+        )
+
+        @app.get("/", include_in_schema=False)
+        async def index() -> FileResponse:
+            return FileResponse(web_dist / "index.html")
+
+    if widget_dist.is_dir():
+        app.mount("/widget", StaticFiles(directory=widget_dist), name="widget")
 
 
 __all__ = ["build_deps", "create_app"]

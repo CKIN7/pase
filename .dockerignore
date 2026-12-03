@@ -1,0 +1,15 @@
+.git
+.venv
+.toolchain
+web/node_modules
+widget/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+data/
+.scratch/
+eval/baseline.json
+.env
+*.db
+.dev.log
