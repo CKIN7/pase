@@ -26,8 +26,8 @@ _COMIDAS = [{"start": "13:00", "end": "15:15"}]
 _CENAS = [{"start": "20:00", "end": "22:00"}]
 
 SLOTS_POR_DIA: list[list[dict[str, str]]] = [
-    _COMIDAS,        # 0 domingo (solo comidas)
-    [],              # 1 lunes: cerrado
+    _COMIDAS,  # 0 domingo (solo comidas)
+    [],  # 1 lunes: cerrado
     _COMIDAS + _CENAS,  # 2 martes
     _COMIDAS + _CENAS,  # 3 miércoles
     _COMIDAS + _CENAS,  # 4 jueves

@@ -43,12 +43,20 @@ def main() -> int:
 
     # La API no acepta rangos de más de 5 semanas (error 1038): 4 semanas de
     # margen por defecto cubren cualquier reserva razonable.
-    from_date = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 2 else date.today() - timedelta(days=7)
-    to_date = date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else date.today() + timedelta(days=21)
+    from_date = (
+        date.fromisoformat(sys.argv[1]) if len(sys.argv) > 2 else date.today() - timedelta(days=7)
+    )
+    to_date = (
+        date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else date.today() + timedelta(days=21)
+    )
     tz = ZoneInfo(TZ)
     params = {
-        "startTimestamp": int(datetime.combine(from_date, datetime.min.time(), tzinfo=tz).timestamp() * 1000),
-        "endTimestamp": int(datetime.combine(to_date, datetime.min.time(), tzinfo=tz).timestamp() * 1000),
+        "startTimestamp": int(
+            datetime.combine(from_date, datetime.min.time(), tzinfo=tz).timestamp() * 1000
+        ),
+        "endTimestamp": int(
+            datetime.combine(to_date, datetime.min.time(), tzinfo=tz).timestamp() * 1000
+        ),
     }
 
     try:
@@ -67,13 +75,21 @@ def main() -> int:
         print(f"ERROR de red: {exc}", file=sys.stderr)
         return 1
 
-    events = data if isinstance(data, list) else data.get("events", data.get("calendarEvents", data.get("data", [])))
+    events = (
+        data
+        if isinstance(data, list)
+        else data.get("events", data.get("calendarEvents", data.get("data", [])))
+    )
     if not events:
         print(f"Sin reservas entre {from_date} y {to_date}.")
         return 0
     for event in events:
         start_ms = event.get("startTimestamp")
-        when = datetime.fromtimestamp(start_ms / 1000, tz=tz).strftime("%d/%m/%Y %H:%M") if start_ms else "?"
+        when = (
+            datetime.fromtimestamp(start_ms / 1000, tz=tz).strftime("%d/%m/%Y %H:%M")
+            if start_ms
+            else "?"
+        )
         guests = ", ".join(event.get("guests") or [])
         print(
             f"• {when} — {event.get('mainGuestName', '?')} "
