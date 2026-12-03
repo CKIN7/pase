@@ -15,6 +15,7 @@ from app.core.errors import ConfigurationError, ProviderError
 from app.core.ports.embedding import EmbeddingProvider
 from app.core.ports.llm import REQUIRED_FOR_ROUTER, LLMProvider
 from app.core.ports.scheduling import SchedulingProvider
+from app.core.ports.tenant import TenantConfig
 from app.core.ports.vector_store import VectorStore
 from app.providers.calendly import CalendlyLinkProvider
 from app.providers.echo import EchoLLM
@@ -148,6 +149,46 @@ def build_vector_store(settings: Settings) -> VectorStore:
         model_slug=model_slug,
         dim=settings.embedding_dim,
     )
+
+
+def build_scheduling_for_tenant(settings: Settings, config: TenantConfig) -> SchedulingProvider:
+    """Agenda de un tenant concreto, con fallback link-only garantizado.
+
+    Nunca devuelve None: si al tenant le falta configuración del proveedor
+    elegido, se degrada a link-only con warning — la reserva no se bloquea
+    por un error de configuración parcial (mismo espíritu que el fail closed
+    del provider ante avería de la API).
+    """
+
+    if config.scheduling_provider == "kalendme":
+        user_id = config.scheduling_extra.get("KALENDME_USER_ID", settings.kalendme_user_id)
+        link_id = config.scheduling_extra.get("KALENDME_LINK_ID", settings.kalendme_link_id)
+        booking_url = config.scheduling_url or settings.kalendme_booking_url
+        if settings.kalendme_api_key and user_id and link_id and booking_url:
+            return KalendmeProvider(
+                base_url=settings.kalendme_base_url,
+                api_key=settings.kalendme_api_key.get_secret_value(),
+                user_id=user_id,
+                link_id=link_id,
+                booking_url=booking_url,
+                time_zone=config.scheduling_extra.get(
+                    "KALENDME_TIME_ZONE", settings.kalendme_time_zone
+                ),
+                duration_minutes=settings.kalendme_duration_minutes,
+            )
+        log.warning(
+            "registry.tenant_scheduling_degraded",
+            tenant_id=config.tenant_id,
+            reason="configuración de kalendme incompleta — link-only",
+        )
+        return CalendlyLinkProvider(base_url=booking_url or settings.calendly_url)
+
+    if config.scheduling_provider != "calendly_link":
+        raise ConfigurationError(
+            "SCHEDULING_PROVIDER desconocido para el tenant "
+            f"'{config.tenant_id}': '{config.scheduling_provider}'."
+        )
+    return CalendlyLinkProvider(base_url=config.scheduling_url or settings.calendly_url)
 
 
 def build_scheduling(settings: Settings) -> SchedulingProvider:

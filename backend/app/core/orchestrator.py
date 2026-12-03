@@ -7,7 +7,7 @@ validador de citas → eventos. La garantía del producto (cero citas fuera de c
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from uuid import uuid4
 
@@ -68,8 +68,15 @@ class Orchestrator:
     retrieval: RetrievalEngine | None = None
     router: IntentRouter | None = None
     booking: BookingFlow | None = None
+    # Multi-tenant: una factoría por tenant_id tiene precedencia sobre `booking`.
+    booking_factory: Callable[[str], BookingFlow | None] | None = None
     _prompt: str = ""  # set en __post_init__
     prompt_hash: str = ""
+
+    def _booking_for(self, tenant_id: str) -> BookingFlow | None:
+        if self.booking_factory is not None:
+            return self.booking_factory(tenant_id)
+        return self.booking
 
     def __post_init__(self) -> None:
         self._prompt = load_prompt(ANSWER_PROMPT_TASK, ANSWER_PROMPT_VERSION)
@@ -139,8 +146,9 @@ class Orchestrator:
         try:
             # 0a. Reserva en marcha: los mensajes siguen el flujo aunque el
             # texto no suene a reserva ("Carmen" no contiene keywords).
-            if self.booking is not None and self.booking.active_state(session_id):
-                reply = await self.booking.handle(session_id, inbound.text)
+            booking = self._booking_for(inbound.tenant_id)
+            if booking is not None and booking.active_state(session_id):
+                reply = await booking.handle(session_id, inbound.text)
                 for piece in _chunk_text(reply.text, _TOKENS_PER_EVENT):
                     yield TokenEvent(text=piece)
                 if reply.link:
@@ -179,7 +187,7 @@ class Orchestrator:
                     log.info("turn.handoff", trace_id=trace_id, reason="complaint")
                     return
                 if intent.intent == "booking":
-                    if self.booking is None:
+                    if booking is None:
                         # Sin flujo de reserva configurado: honesto, no improvisa.
                         yield TokenEvent(text=BOOKING_ACK)
                         yield DoneEvent(
@@ -187,7 +195,7 @@ class Orchestrator:
                         )
                         log.info("turn.booking_ack", trace_id=trace_id)
                         return
-                    reply = await self.booking.handle(session_id, inbound.text)
+                    reply = await booking.handle(session_id, inbound.text)
                     for piece in _chunk_text(reply.text, _TOKENS_PER_EVENT):
                         yield TokenEvent(text=piece)
                     if reply.link:

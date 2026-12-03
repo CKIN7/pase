@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api.routers import chat, health, search
@@ -23,11 +26,12 @@ from app.providers.registry import (
     build_cached_embeddings,
     build_llm,
     build_router_llm,
-    build_scheduling,
+    build_scheduling_for_tenant,
     build_vector_store,
 )
 from app.providers.sqlite_booking_store import SQLiteBookingStore
 from app.providers.sqlite_store import SQLiteChunkStore
+from app.providers.tenant_registry import SettingsTenantDirectory, parse_tenants
 
 
 def build_deps(settings: Settings) -> Deps:
@@ -54,11 +58,26 @@ def build_deps(settings: Settings) -> Deps:
         else None
     )
 
-    booking = BookingFlow(
-        store=SQLiteBookingStore(settings.database_url.removeprefix("sqlite:///")),
-        extractor=DeterministicExtractor(),
-        scheduling=build_scheduling(settings),
-    )
+    store = SQLiteBookingStore(settings.database_url.removeprefix("sqlite:///"))
+    extractor = DeterministicExtractor()
+
+    # Multi-tenant: una factoría con caché por tenant. Cada restaurante,
+    # su BookingFlow con su proveedor de agenda; el store es compartido
+    # (la sesión ya va segregada por tenant_id).
+    directory = SettingsTenantDirectory(parse_tenants(settings))
+    booking_cache: dict[str, BookingFlow] = {}
+
+    def booking_factory(tenant_id: str) -> BookingFlow | None:
+        config = directory.get(tenant_id)
+        if config is None:
+            return None
+        if tenant_id not in booking_cache:
+            booking_cache[tenant_id] = BookingFlow(
+                store=store,
+                extractor=extractor,
+                scheduling=build_scheduling_for_tenant(settings, config),
+            )
+        return booking_cache[tenant_id]
 
     return Deps(
         settings=settings,
@@ -68,10 +87,12 @@ def build_deps(settings: Settings) -> Deps:
             llm=llm,
             retrieval=retrieval,
             router=IntentRouter(llm=build_router_llm(settings)),
-            booking=booking,
+            booking_factory=booking_factory,
         ),
         retrieval=retrieval,
         router=IntentRouter(llm=build_router_llm(settings)),
+        booking_factory=booking_factory,
+        tenant_directory=directory,
     )
 
 
@@ -108,7 +129,38 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
     app.include_router(health.router, prefix="/health", tags=["health"])
     app.include_router(chat.router, prefix="/api", tags=["chat"])
     app.include_router(search.router, prefix="/api", tags=["search"])
+
+    _mount_static(app, resolved_settings)
     return app
+
+
+def _mount_static(app: FastAPI, settings: Settings) -> None:
+    """Sirve web/ y widget/ si STATIC_DIR está configurado (imagen Docker).
+
+    El widget queda en /widget/pase-widget.js para las dos líneas del embed
+    (docs/widget-embed.md). En local, STATIC_DIR va vacío: el front corre su
+    propio Vite.
+    """
+
+    root = Path(settings.static_dir) if settings.static_dir else None
+    if root is None or not root.is_dir():
+        return
+
+    web_dist = root / "web"
+    widget_dist = root / "widget"
+    if (web_dist / "index.html").is_file():
+        app.mount(
+            "/assets",
+            StaticFiles(directory=web_dist / "assets"),
+            name="web-assets",
+        )
+
+        @app.get("/", include_in_schema=False)
+        async def index() -> FileResponse:
+            return FileResponse(web_dist / "index.html")
+
+    if widget_dist.is_dir():
+        app.mount("/widget", StaticFiles(directory=widget_dist), name="widget")
 
 
 __all__ = ["build_deps", "create_app"]
